@@ -39,3 +39,5 @@ npm run build
 
 After a content edit, listen to the corresponding audio files. Keep saved item IDs stable so a learner’s notes and review history still refer to the intended material. Test a mobile lesson with a mistaken answer, a reload, a conversation, both sides of a role swap and the next day’s review. Test speech features with permission declined as well as with a device that supports them.
 
+
+[Source code on GitHub](https://github.com/quangho1701/haru-haru)
