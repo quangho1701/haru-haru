@@ -320,9 +320,10 @@ function Guide() {
             <span lang="ko">ㅇ ㅣ ㄹ ㅡ ㅁ</span> để viết <span lang="ko">이름</span> (tên).
           </p>
           <p>
-            <b>Trò chuyện.</b> Trả lời rồi hỏi lại. Get a hint hiện câu gợi ý. Switch roles giúp bạn
-            chủ động mở lời. Muốn trò chuyện tự do hơn, chọn Open-ended practice in ChatGPT, sao
-            chép lời dẫn và dán vào cuộc trò chuyện mới.
+            <b>Trò chuyện.</b> Chọn Conversation rồi Ask Haru để tự đặt câu hỏi ngay. Trong
+            Role-play, hãy trả lời rồi hỏi lại. Get a hint hiện câu gợi ý. Switch roles giúp bạn chủ
+            động mở lời. Muốn trò chuyện tự do hơn, chọn Open-ended practice in ChatGPT, sao chép
+            lời dẫn và dán vào cuộc trò chuyện mới.
           </p>
           <p>
             <b>Ôn tập.</b> Thử nhớ trước khi mở đáp án. Chọn Again nếu quên, Got it nếu nhớ, Easy

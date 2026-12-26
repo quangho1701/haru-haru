@@ -159,10 +159,10 @@ function Hero({ d }: { d: Day }) {
           <span>
             {resume
               ? "In progress"
-              : isCheckpoint(d.n)
-                ? "Checkpoint"
-                : done
-                  ? "Course complete"
+              : done
+                ? "Course complete"
+                : isCheckpoint(d.n)
+                  ? "Checkpoint"
                   : did
                     ? "Up next"
                     : "Today’s lesson"}

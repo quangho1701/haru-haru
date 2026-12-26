@@ -184,10 +184,22 @@ function Dictation({ put }: { put: (s: string) => void }) {
     </>
   )
 }
-type Message = { mine: boolean; line: Line; fallback?: boolean }
+type Message = { mine: boolean; line: Line }
+type ChatState = {
+  phase: Phase
+  messages: Message[]
+  text: string
+  tip: string
+  showHints: boolean
+  complete: boolean
+  choice: number
+  swapped: boolean
+}
 export default function Chat({ d, next, solo }: Move) {
   const { play, active, stop, log, reading, autoplay, open, activity } = useHaru()
   const [q, a, b] = d.lines
+  const [questions, chooseQuestions] = useState(false)
+  const savedChats = useRef<Partial<Record<"questions" | "role", ChatState>>>({})
   const [phase, progress] = useState<Phase>("answer")
   const [messages, set] = useState<Message[]>([{ mine: false, line: q }])
   const [showHints, hints] = useState(!isCheckpoint(d.n))
@@ -208,11 +220,13 @@ export default function Chat({ d, next, solo }: Move) {
   const nameLine: Line = ["local-identity", startName, "I’m " + log.name?.value + ".", ""]
   const related = useMemo(
     () => [
-      d.lines[5],
       d.lines[0],
+      extra.how,
+      extra.weather,
+      ...[3, 4, 5, 7, 9, 10, 15, 16, 19, 20, 8, 11].map((n) => days[n - 1].lines[0]),
+      d.lines[5],
       days[d.n % 180].lines[0],
       days[(d.n + 1) % 180].lines[0],
-      days[(d.n + 4) % 180].lines[0],
     ],
     [d],
   )
@@ -220,7 +234,7 @@ export default function Chat({ d, next, solo }: Move) {
     phase === "answer"
       ? [...(d.n === 1 && startName ? [nameLine] : []), a, b]
       : phase === "free"
-        ? related.slice(choice, choice + 3)
+        ? related.slice(choice * 3, choice * 3 + 3)
         : expectedTurns(d, phase, alternate)
   const free = phase === "free"
   const ended = phase === "done"
@@ -255,15 +269,55 @@ export default function Chat({ d, next, solo }: Move) {
       wait(false)
       explain(match.tip || "")
       progress(match.phase)
-      if (match.phase === "done") {
+      if (
+        match.phase === "done" ||
+        (questions && !match.again && !match.tip && match.reply !== extra.say)
+      ) {
         done(true)
         activity()
+        if (questions) setChoice((x) => (x + 1) % (related.length / 3))
       }
       if (autoplay || match.again) play(match.reply, slow || match.slow)
     }, 320)
   }
+  function changeStyle(toQuestions: boolean) {
+    if (questions === toQuestions || pending) return
+    stop()
+    window.dispatchEvent(new Event("haru-pause"))
+    savedChats.current[questions ? "questions" : "role"] = {
+      phase,
+      messages,
+      text,
+      tip,
+      showHints,
+      complete,
+      choice,
+      swapped,
+    }
+    const previous = savedChats.current[toQuestions ? "questions" : "role"]
+    chooseQuestions(toQuestions)
+    switching(previous?.swapped ?? false)
+    set(previous?.messages ?? [{ mine: false, line: toQuestions ? extra.ask : q }])
+    progress(previous?.phase ?? (toQuestions ? "free" : "answer"))
+    hints(previous?.showHints ?? (toQuestions || !isCheckpoint(d.n)))
+    type(previous?.text ?? "")
+    explain(previous?.tip ?? "")
+    done(previous?.complete ?? false)
+    setChoice(previous?.choice ?? 0)
+  }
   const restart = (switchRole = false) => {
     stop()
+    window.dispatchEvent(new Event("haru-pause"))
+    if (questions) {
+      set([{ mine: false, line: extra.ask }])
+      progress("free")
+      explain("")
+      type("")
+      setChoice(0)
+      hints(true)
+      done(false)
+      return
+    }
     switching(switchRole)
     if (switchRole) change((v) => !v)
     set([{ mine: false, line: switchRole ? extra.start : q }])
@@ -284,16 +338,20 @@ export default function Chat({ d, next, solo }: Move) {
             ? "React to Haru’s reply"
             : phase === "respond"
               ? "Answer the follow-up"
-              : "Ask Haru another question"
+              : questions
+                ? "Ask in Korean"
+                : "Ask Haru another question"
   return (
     <>
       <div className="chat-heading">
         <div>
-          <h1>{d.title}</h1>
+          <h1>{questions ? "Ask Haru" : d.title}</h1>
           <p>
-            {swapped && !free
-              ? "Now you open the scene. React to Haru, then answer the follow-up."
-              : d.scene}
+            {questions
+              ? "Ask about everyday life. Haru uses imagined details for practice."
+              : swapped && !free
+                ? "Now you open the scene. React to Haru, then answer the follow-up."
+                : d.scene}
           </p>
         </div>
         <button
@@ -306,6 +364,16 @@ export default function Chat({ d, next, solo }: Move) {
           English
         </button>
       </div>
+      {solo && (
+        <div className="seg chat-mode" role="group" aria-label="Conversation style">
+          <button disabled={pending} aria-pressed={!questions} onClick={() => changeStyle(false)}>
+            Role-play
+          </button>
+          <button disabled={pending} aria-pressed={questions} onClick={() => changeStyle(true)}>
+            Ask Haru
+          </button>
+        </div>
+      )}
       <section className="chat-panel panel">
         <div className="chat-tools">
           <span>
@@ -405,7 +473,10 @@ export default function Chat({ d, next, solo }: Move) {
                   </div>
                 ))}
                 {free && (
-                  <button className="text-link" onClick={() => setChoice((x) => (x + 1) % 3)}>
+                  <button
+                    className="text-link"
+                    onClick={() => setChoice((x) => (x + 1) % (related.length / 3))}
+                  >
                     <Shuffle size={16} />
                     More ideas
                   </button>

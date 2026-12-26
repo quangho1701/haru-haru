@@ -2,6 +2,8 @@
 
 Haru is a phone-first Korean practice site for an absolute beginner. Start from **Today**. Tap **Start lesson** and press **Play all three**. The clock pauses the session. **Save and close** keeps the current lesson step. Use the same signed-in account to resume on another device when sync has completed.
 
+**Quick practice → Conversation** lets you practice either side of a role-play or choose **Ask Haru** to begin with your own question. Each mode keeps its own messages while you stay in the practice session.
+
 **Course** has 180 lessons across six 30-day sections. **Practice** lets you choose a topic and train one skill or revisit a Hangul set. **Notebook** keeps saved lines, completed lesson phrases and writing. A tap on the streak opens your progress. The profile button opens settings and the learning guide, including a Vietnamese quick start.
 
 See [Hướng dẫn và cơ sở thiết kế](Learning%20design.md) for a ten-minute routine, individual workshop references, the research behind the activities and realistic milestones.

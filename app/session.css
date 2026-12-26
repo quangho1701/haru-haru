@@ -1452,3 +1452,16 @@
     font-size: 0.84rem;
   }
 }
+.chat-mode {
+  width: 100%;
+}
+.chat-mode button {
+  flex: 1;
+  min-height: 43px;
+}
+@media (max-width: 500px) {
+  .chat-mode button {
+    font-size: 0.94rem;
+    padding: 9px 12px;
+  }
+}

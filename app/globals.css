@@ -850,7 +850,7 @@ button > svg,
   }
   .hero picture img {
     object-fit: cover;
-    object-position: 63% 50%;
+    object-position: 74% 50%;
   }
   .hero {
     min-height: 280px;
@@ -987,7 +987,7 @@ button > svg,
     max-width: 265px;
   }
   .hero picture img {
-    object-position: 54% center;
+    object-position: 74% center;
   }
   .hero h1 {
     font-size: 2.03rem;
@@ -1313,5 +1313,13 @@ button > svg,
   .streak-btn {
     font-size: 0.87rem;
     gap: 2px;
+  }
+}
+@media (min-width: 620px) and (max-width: 930px) {
+  .hero picture:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #d2faec55, #d2faeca8 42%, transparent 57%);
   }
 }
