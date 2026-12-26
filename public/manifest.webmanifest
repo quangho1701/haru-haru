@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Haru · Everyday Korean",
+  "short_name": "Haru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff",
+  "theme_color": "#ffffff",
+  "description": "Practice Korean conversations for ten minutes a day.",
+  "icons": [
+    {
+      "src": "/art/haru-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/art/haru-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
