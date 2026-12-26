@@ -204,6 +204,7 @@ export default function Chat({ d, next, solo }: Move) {
   const [messages, set] = useState<Message[]>([{ mine: false, line: q }])
   const [showHints, hints] = useState(!isCheckpoint(d.n))
   const [text, type] = useState("")
+  const draft = useRef<HTMLInputElement>(null)
   const [model, status] = useState<"ready" | "guided" | "loading">("loading")
   const [tip, explain] = useState("")
   const [pending, wait] = useState(false)
@@ -254,7 +255,7 @@ export default function Chat({ d, next, solo }: Move) {
   }, [messages, pending, showEnglish])
   const submit = (line?: Line) => {
     if (pending) return
-    const entry = (line?.[1] ?? text).trim()
+    const entry = (line?.[1] ?? draft.current?.value ?? text).trim()
     if (!entry) return
     stop()
     const match = respond(entry, d, phase, { last: messages.at(-1)?.line, alternate })
@@ -277,7 +278,9 @@ export default function Chat({ d, next, solo }: Move) {
         activity()
         if (questions) setChoice((x) => (x + 1) % (related.length / 3))
       }
-      if (autoplay || match.again) play(match.reply, slow || match.slow)
+      if ((autoplay || match.again) && !document.hidden && !document.querySelector("dialog[open]")) {
+        play(match.reply, slow || match.slow)
+      }
     }, 320)
   }
   function changeStyle(toQuestions: boolean) {
@@ -287,7 +290,8 @@ export default function Chat({ d, next, solo }: Move) {
     savedChats.current[questions ? "questions" : "role"] = {
       phase,
       messages,
-      text,
+      // Mobile keyboards can commit a composing syllable on blur just before this tap.
+      text: draft.current?.value ?? text,
       tip,
       showHints,
       complete,
@@ -493,6 +497,7 @@ export default function Chat({ d, next, solo }: Move) {
               <Dictation put={type} />
               <input
                 type="text"
+                ref={draft}
                 aria-label="Your Korean message"
                 lang="ko"
                 placeholder="Type in Korean…"
