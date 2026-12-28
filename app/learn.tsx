@@ -14,22 +14,10 @@ import {
   Pause,
 } from "lucide-react"
 import { useHaru } from "./store"
-import {
-  Friend,
-  Mark,
-  PlayAll,
-  Speaker,
-  Words,
-  LineRow,
-  SoundPair,
-  Tip,
-  Score,
-  Reveal,
-} from "./bits"
+import { isGreeting, personalReply } from "@/course/greeting-lines"
+import { Friend, Mark, PlayAll, Speaker, Words, LineRow, SoundPair, Tip, Score } from "./bits"
 import {
   type Day,
-  asName,
-  byId,
   days,
   normalize,
   learnedLines,
@@ -37,7 +25,6 @@ import {
   blockParts,
   isCheckpoint,
 } from "@/course/model"
-import { readReview, schedule, ymd } from "@/course/state"
 export type Move = { d: Day; next: () => void; solo?: boolean }
 export function Action({
   children,
@@ -74,11 +61,9 @@ export function Intro({ title, copy, art }: { title: string; copy: string; art?:
 }
 export function Phrases({ d, next }: Move) {
   const focus = learnedLines(d)
-  const { log, play, active, stop, update, heard } = useHaru()
+  const { play, active, stop, heard } = useHaru()
   const [blind, hide] = useState(isCheckpoint(d.n))
 
-  const name = String(log.name?.value || "")
-  const personalized = asName(name)
   return (
     <>
       <Intro
@@ -114,29 +99,6 @@ export function Phrases({ d, next }: Move) {
           </section>
         ))}
         <Tip>{d.note}</Tip>
-        {d.n === 1 && (
-          <Reveal label="Try your own name">
-            <label className="setting-row">
-              Name in Hangul
-              <input
-                className="entry"
-                placeholder="e.g. 유나"
-                lang="ko"
-                value={name}
-                onChange={(e) => update({ name: e.target.value })}
-                maxLength={16}
-              />
-            </label>
-            <HangulKeys value={name} limit={16} onChange={(name) => update({ name })} />
-            <p>
-              {personalized ? (
-                <span lang="ko">{personalized}</span>
-              ) : (
-                "You can say your name aloud in the gap. Try 저는 …예요 for a name ending in a vowel, or 저는 …이에요 after a consonant."
-              )}
-            </p>
-          </Reveal>
-        )}
       </div>
       <p className="micro-hint">Echo each line, then hide the hints and try again.</p>
       <Action button="Listen to the scene" onClick={next} />
@@ -254,7 +216,11 @@ export function Listening({ d, next, solo }: Move) {
         {text && (
           <div className="transcript">
             {scene.map((line, i) => (
-              <LineRow line={line} key={line[0]} tag={i === 1 || i === 3 ? "You" : "Partner"} />
+              <LineRow
+                line={line}
+                key={line[0]}
+                tag={i === 1 || i === 3 ? (isGreeting(d.n) ? "Example" : "You") : "Partner"}
+              />
             ))}
           </div>
         )}
@@ -315,13 +281,13 @@ export function Listening({ d, next, solo }: Move) {
 }
 export function Writer({ d, next, solo }: Move) {
   const [round, setRound] = useState(0)
-  const { play, stop, run } = useHaru()
+  const { play, stop, run, log } = useHaru()
   const [keymode, type] = useState(false)
   const [selections, choose] = useState<number[]>([])
   const [typed, write] = useState("")
   const [shown, hint] = useState(d.n <= 3)
   const [checked, check] = useState(false)
-  const line = d.lines[round === 0 ? 7 : 1]
+  const line = round === 0 ? d.lines[7] : isGreeting(d.n) ? personalReply(d.n, log) : d.lines[1]
   const full = line[1].replace(/[.,?!…]/g, "").trim()
   const expected = normalize(full)
   const chunks = round === 0 || !full.includes(" ") ? Array.from(expected) : full.split(/\s+/)
@@ -372,7 +338,9 @@ export function Writer({ d, next, solo }: Move) {
         title={round ? "Build your reply" : "Write what you hear"}
         copy={
           round
-            ? "Rebuild the example reply. Say it as you write."
+            ? isGreeting(d.n)
+              ? "Build your answer with the words you learned."
+              : "Rebuild the example reply. Say it as you write."
             : "Listen, then spell the word with Hangul blocks. You can tap tiles or type."
         }
         art="write"
@@ -544,149 +512,6 @@ export function Writer({ d, next, solo }: Move) {
         disabled={!answer}
         onClick={right ? advance : submit}
       />
-    </>
-  )
-}
-export function Recall({
-  ids,
-  next,
-  review = false,
-  solo = false,
-}: {
-  ids: string[]
-  next: () => void
-  review?: boolean
-  solo?: boolean
-}) {
-  const { log, update, play, stop, today } = useHaru()
-  const [queue, queueSet] = useState(() => Array.from(new Set(ids)).filter((k) => byId[k]))
-  const [i, setI] = useState(0)
-  const [open, reveal] = useState(false)
-  const [again, add] = useState<string[]>([])
-  const [finish, setFinish] = useState(false)
-  const id = queue[i]
-  const line = byId[id]
-  const previous = readReview(log, id)
-  const repeat = again.includes(id)
-  const question = id?.endsWith("-5") || id?.endsWith("-0")
-  function mark(result: "again" | "good" | "easy") {
-    stop()
-    const { level, due } = schedule(previous, repeat ? "again" : result, ymd())
-    const items = result === "again" && !repeat ? [...queue, id] : queue
-    if (items.length !== queue.length) {
-      queueSet(items)
-      add([...again, id])
-    }
-    update({ ["card." + id]: due + "/" + level })
-    reveal(false)
-    if (i + 1 < items.length) setI(i + 1)
-    else if (solo) setFinish(true)
-    else next()
-  }
-  if (finish || !line)
-    return (
-      <>
-        <div className="work panel big-center">
-          <Friend kind="crown" size={116} />
-          <h1>{line ? "Review complete" : "Ready when you are"}</h1>
-          <p>
-            {line
-              ? ids.length + " phrases practiced. Your next review is scheduled."
-              : "Start a lesson to collect more phrases."}
-          </p>
-        </div>
-        <Action button="Done" onClick={next} />
-      </>
-    )
-  return (
-    <>
-      <Intro
-        title={review ? "A quick warm-up" : "Can you remember?"}
-        copy={
-          review
-            ? "Give yourself about two minutes. Say each phrase in Korean, then check."
-            : "Say it in Korean before revealing the answer."
-        }
-        art="cards"
-      />
-      <div className="panel flashcard work">
-        <div className="spread">
-          <span className="eyebrow">
-            {question ? "Ask in Korean" : "Say in Korean"} · {i + 1} / {queue.length}
-          </span>
-          <Mark line={line} />
-        </div>
-        <div className="flash-body">
-          <h2>{line[2]}</h2>
-          {open ? (
-            <>
-              <Words line={line} large showEnglish={false} />
-              <SoundPair line={line} />
-            </>
-          ) : (
-            <button
-              className="btn soft"
-              onClick={() => {
-                reveal(true)
-                play(line)
-              }}
-            >
-              <Eye />
-              Reveal phrase
-            </button>
-          )}
-        </div>
-        <p className="micro-hint">
-          {repeat
-            ? "A second try. You’ll see this line again tomorrow."
-            : open
-              ? "How easily did the Korean come to mind?"
-              : "Try it aloud, even if you remember just one word."}
-        </p>
-      </div>
-      {open && (
-        <div className="rating actions">
-          {(["again", "good", "easy"] as const).map((result, k) => {
-            const data = schedule(previous, repeat ? "again" : result, today)
-            const daysLeft = Math.max(
-              1,
-              Math.round((Date.parse(data.due) - Date.parse(today)) / 86400000),
-            )
-            return (
-              <button
-                className={"rate " + ["pink", "butter", "mint"][k]}
-                key={k}
-                onClick={() => mark(result)}
-              >
-                <strong>{["Again", "Got it", "Easy"][k]}</strong>
-                <span>
-                  {repeat
-                    ? "Tomorrow"
-                    : !k
-                      ? "Retry + 1 day"
-                      : daysLeft === 1
-                        ? "Tomorrow"
-                        : daysLeft + " days"}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-      {review && (
-        <div className="warmup-skip">
-          <button
-            className="text-link"
-            onClick={() => {
-              stop()
-              next()
-            }}
-          >
-            Go to today’s lesson
-          </button>
-          <p className="micro-hint">Finish any remaining cards in Practice.</p>
-        </div>
-      )}
     </>
   )
 }

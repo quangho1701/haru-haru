@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { useHaru } from "./store"
 import { type Line } from "@/course/model"
+import { cardId, words } from "@/course/deck"
 export function Friend({
   kind = "haru",
   size = 50,
@@ -27,8 +28,8 @@ export function Friend({
   className?: string
 }) {
   // These small, pre-optimized WebP stickers are served directly from the Site assets.
-  // eslint-disable-next-line @next/next/no-img-element
   return (
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={"/art/" + kind + ".webp"}
       draggable={false}
@@ -121,17 +122,20 @@ export function SoundPair({ line }: { line: Line }) {
     </div>
   )
 }
-export function Mark({ line }: { line: Line }) {
+export function Mark({ line, id = line[0] }: { line: Line; id?: string }) {
   const { log, update, notice } = useHaru()
-  const id = "saved." + line[0]
-  const saved = Boolean(log[id]?.value)
+  const ids = (words[cardId(id)]?.ids ?? [id]).map((id) => "saved." + id)
+  const existing = ids.filter((id) => log[id]?.value)
+  const saved = existing.length > 0
   return (
     <button
       aria-pressed={saved}
       className={"mark icon-btn " + (saved ? "marked" : "")}
       onClick={(e) => {
         e.stopPropagation()
-        update({ [id]: !saved })
+        update(
+          saved ? Object.fromEntries(existing.map((id) => [id, false])) : { ["saved." + id]: true },
+        )
         notice(saved ? "Removed from Notebook" : "Saved to Notebook")
       }}
       aria-label={(saved ? "Unsave " : "Save ") + line[1]}
@@ -161,7 +165,17 @@ export function Words({
     </span>
   )
 }
-export function LineRow({ line, tag, save = true }: { line: Line; tag?: string; save?: boolean }) {
+export function LineRow({
+  line,
+  tag,
+  save = true,
+  id,
+}: {
+  line: Line
+  tag?: string
+  save?: boolean
+  id?: string
+}) {
   const { active } = useHaru()
   return (
     <div className={"line-row " + (active === line[0] ? "current" : "")}>
@@ -170,7 +184,7 @@ export function LineRow({ line, tag, save = true }: { line: Line; tag?: string; 
         {tag && <div className="eyebrow">{tag}</div>}
         <Words line={line} />
       </div>
-      {save && <Mark line={line} />}
+      {save && <Mark line={line} id={id} />}
     </div>
   )
 }

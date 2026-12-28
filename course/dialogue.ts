@@ -299,7 +299,7 @@ export type Match = {
   slow?: boolean
   echo?: Line
 }
-type Options = { last?: Line; alternate?: boolean }
+type Options = { last?: Line; alternate?: boolean; own?: Line }
 // In a role swap the learner opens, reacts, and finally answers the follow-up.
 export function expectedTurns(d: Day, phase: Phase, alternate = false) {
   const [q, a, b, r, s, ask, back] = d.lines
@@ -321,19 +321,19 @@ const question = (s: string) =>
   /(누구|얼마|어떤|무슨|언제|몇시|어떻게|왜|어느|뭐|어디)/.test(normalize(s))
 const negative = (s: string) =>
   /아니[요오]|싫|못[가하해먹들봐]|안[돼되먹가해좋]|없[어는]|아직|힘들|어려[워우]/.test(normalize(s))
-function introduction(text: string, phase: Phase): Match | undefined {
+function introduction(text: string, phase: Phase, own?: Line): Match | undefined {
   if (/[?？]/.test(text)) return
   const raw = normalize(text)
   const name = raw
     .replace(/^(안녕하세요|안녕하십니까)/, "")
     .replace(/^(제이름은|제이름이|저는|제가|전)/, "")
   const full = name.match(
-    /^([가-힣]{1,12}?)(이예요|이에요|예요|에요|입니다|이라고해요|라고해요|이라고합니다|라고합니다|이요)$/,
+    /^([가-힣]{1,16}?)(이예요|이에요|예요|에요|입니다|이라고해요|라고해요|이라고합니다|라고합니다|이요)$/,
   )
   const warm = phase === "answer"
   const nameOnly =
     !full &&
-    /^[가-힣]{2,5}$/.test(name) &&
+    (/^[가-힣]{2,5}$/.test(name) || (!!own && asName(name) === own[1])) &&
     !negative(name) &&
     !/(요|다|해|어|까|야|네요|한글|아니|안녕|이름|진짜|몰라|괜찮|좋아|먹어|공부|뭐|어디|누구|잘가)/.test(
       name,
@@ -373,6 +373,12 @@ export function respond(input: string, d: Day, phase: Phase, options: Options = 
   const direct = (l: Line) => !!raw && (normalize(l[1]) === raw || normalize(l[3]) === raw)
   if (phase === "answer" && (direct(a) || direct(b)))
     return { reply: direct(a) ? r : s, phase: "ask", echo: direct(a) ? a : b }
+  if (phase === "answer" && options.own && direct(options.own))
+    return {
+      reply: d.n === 1 || d.n === 6 ? extra.glad : extra.noted,
+      phase: "ask",
+      echo: options.own,
+    }
   if (!free && phase !== "answer" && direct(modelLine)) {
     if (phase === "switch") return { reply: peer, phase: "react", echo: q }
     if (phase === "react") return { reply: ask, phase: "respond", echo: modelLine }
@@ -441,13 +447,13 @@ export function respond(input: string, d: Day, phase: Phase, options: Options = 
     }
   }
   if (d.n === 1 && (phase === "answer" || phase === "respond")) {
-    const intro = introduction(text, phase)
+    const intro = introduction(text, phase, options.own)
     if (intro) return intro
     if (!question(text))
       return {
         reply: current,
         phase,
-        tip: "Say your name after 저는. For example, try 저는 민지예요.",
+        tip: "Put your name after 저는. Attach 이에요 after a consonant or 예요 after a vowel.",
       }
   }
   if (phase === "respond") {

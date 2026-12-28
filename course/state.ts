@@ -1,11 +1,10 @@
 export type Entry = { at: number; value: string | number | boolean | null }
 export type Log = Record<string, Entry>
 export type Patch = Record<string, Entry["value"]>
-export type Review = { due: string; level: number }
 export type Resume = { day: number; step: string; ids: string[]; time: number }
 
 const keyPattern =
-  /^(?:(?:done|traced|journal|hang|mission|spoken)\.\d{1,3}|(?:saved|card)\.\d{1,3}-[0-8]|active\.\d{4}-\d\d-\d\d|name|speed|reading|say|avatar|resume|next|mic|reminder)$/
+  /^(?:(?:done|traced|journal|hang|mission|spoken)\.\d{1,3}|(?:saved|card|paused)\.(?:\d{1,3}-[0-8]|[1-6]-9)|greeting\.(?:[1-6]|name|country|city|role|visit|language)|voice\.(?:\d|[1-9]\d|1\d\d)|active\.\d{4}-\d\d-\d\d|name|speed|reading|say|avatar|resume|next|mic|reminder|retention|roundSize|wordLanguage)$/
 export function validLog(data: unknown): data is Log {
   if (!data || typeof data !== "object" || Array.isArray(data)) return false
   const entries = Object.entries(data)
@@ -46,24 +45,7 @@ export function offset(key: string, days: number) {
   d.setDate(d.getDate() + days)
   return ymd(d)
 }
-// The 10-minute lesson has room for around two minutes of familiar material.
-// At 3 new phrases a day this schedule produces 12 daily reviews by month six
-// when the learner consistently rates all three phrases “Got it”.
-export const gap = [1, 4, 16, 48, 120, 180, 240]
 export const reviewLimit = (day: number) => (day <= 30 ? 9 : 15)
-export function schedule(
-  prev: Review | undefined,
-  result: "again" | "good" | "easy",
-  today: string,
-): Review {
-  // Optional practice on a card that isn't due should not keep pushing it away.
-  if (prev && prev.due > today && result !== "again") return prev
-  const level =
-    result === "again"
-      ? 0
-      : Math.min(gap.length - 1, (prev?.level ?? -1) + (result === "easy" ? 2 : 1))
-  return { level, due: offset(today, gap[level]) }
-}
 export function streak(log: Log, today: string) {
   let n = 0,
     day = log["active." + today]?.value ? today : offset(today, -1)
@@ -72,30 +54,6 @@ export function streak(log: Log, today: string) {
     day = offset(day, -1)
   }
   return n
-}
-export function readReview(log: Log, id: string): Review | undefined {
-  const raw = log["card." + id]?.value
-  if (typeof raw !== "string") return
-  const [due, level] = raw.split("/")
-  if (
-    /^\d{4}-\d\d-\d\d$/.test(due) &&
-    Number.isInteger(+level) &&
-    +level >= 0 &&
-    +level < gap.length
-  )
-    return { due, level: +level }
-}
-export function dueCards(log: Log, today: string) {
-  return Object.keys(log)
-    .filter((k) => k.startsWith("card."))
-    .map((k) => k.slice(5))
-    .filter((k) => (readReview(log, k)?.due ?? "z") <= today)
-    .sort(
-      (a, b) =>
-        readReview(log, a)!.due.localeCompare(readReview(log, b)!.due) ||
-        readReview(log, a)!.level - readReview(log, b)!.level ||
-        a.localeCompare(b),
-    )
 }
 export function getResume(log: Log): Resume | undefined {
   try {
@@ -108,7 +66,9 @@ export function getResume(log: Log): Resume | undefined {
       typeof raw.step === "string" &&
       Array.isArray(raw.ids) &&
       raw.ids.length <= 20 &&
-      raw.ids.every((i: unknown) => typeof i === "string" && /^\d{1,3}-[0-8]$/.test(i)) &&
+      raw.ids.every(
+        (i: unknown) => typeof i === "string" && /^(?:\d{1,3}-[0-8]|[1-6]-9)$/.test(i),
+      ) &&
       Number.isSafeInteger(raw.time) &&
       raw.time >= 0
     )

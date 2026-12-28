@@ -1,5 +1,6 @@
 "use client"
 import { HangulKeys } from "./hangul-keys"
+import { DeviceAccess } from "./speech/device"
 import {
   BookOpen,
   House,
@@ -14,32 +15,32 @@ import {
   Search,
   Globe2,
   GraduationCap,
+  Layers,
+  AudioLines,
+  Mic,
+  Phone,
 } from "lucide-react"
 import { useState } from "react"
 import { useHaru } from "./store"
 import { Logo, Flame, Friend, Time, Words, Speaker, Mark, LineRow, AIStamp } from "./bits"
-import {
-  days,
-  studios,
-  path,
-  monthOf,
-  unitOf,
-  mainIds,
-  byId,
-  isCheckpoint,
-  type Day,
-} from "@/course/model"
+import { days, studios, path, monthOf, unitOf, isCheckpoint, type Day } from "@/course/model"
+import { lessonIds, cardLine, isCard, isGreeting, personalReply } from "@/course/greeting-lines"
+import { goals } from "@/course/greetings"
 import { streak, offset, getResume } from "@/course/state"
+import { cardId, uniqueCards, words } from "@/course/deck"
+import { attempts, weakSounds } from "@/course/speech"
+import { dueLabel } from "@/course/review"
 
 const nav = [
   ["today", "Today", House],
   ["course", "Course", MapIcon],
+  ["review", "Review", Layers],
   ["practice", "Practice", MessagesSquare],
   ["notebook", "Notebook", BookOpen],
 ] as const
 const looks = ["haru", "cards", "listen", "speak", "write", "crown"]
 export function Nav() {
-  const { tab, select, open, log, today } = useHaru()
+  const { tab, select, open, log, today, due } = useHaru()
   const count = streak(log, today)
   return (
     <header className="site-head">
@@ -53,7 +54,12 @@ export function Nav() {
               onClick={() => select(t)}
               aria-current={t === tab ? "page" : undefined}
             >
-              <Icon size={21} strokeWidth={2.3} />
+              <span className="nav-icon">
+                <Icon size={21} strokeWidth={2.3} />
+                {t === "review" && due.length > 0 && (
+                  <i aria-hidden="true">{due.length > 99 ? "99+" : due.length}</i>
+                )}
+              </span>
               <span>{label}</span>
             </button>
           ))}
@@ -168,13 +174,18 @@ function Hero({ d }: { d: Day }) {
                     : "Today’s lesson"}
           </span>
         </div>
-        <h1 id="hero-title">{d.title}</h1>
-        <p>{d.n === 1 ? "Say hello, introduce yourself and ask someone’s name." : d.scene}</p>
+        <h1 id="hero-title">{d.n === 1 ? "Introduce yourself" : d.title}</h1>
+        <p>
+          {d.n === 1
+            ? "Learn what each word does, build your introduction and ask someone’s name."
+            : (goals[d.n - 1] ?? d.scene)}
+        </p>
         <div className="meta">
           <Time>10 min</Time>
           <span className="dot" />
           <span>
-            <MessagesSquare size={18} />3 phrases
+            <MessagesSquare size={18} />
+            {isGreeting(d.n) ? "Build & speak" : "3 phrases"}
           </span>
         </div>
         <button className="btn primary start-btn" onClick={() => go("lesson", d.n)}>
@@ -223,13 +234,17 @@ function Quick() {
   )
 }
 function Phrase({ d }: { d: Day }) {
-  const line = d.n === 1 ? byId["1-8"] : d.lines[1]
-  const { active } = useHaru()
+  const { active, go, log } = useHaru()
+  const guided = isGreeting(d.n)
+  const id = guided ? d.lines[7][0] : d.lines[1][0]
+  const line = cardLine(id, log)
+  const focus = weakSounds(attempts(log))[0]?.focus
   return (
     <section className={"panel daily-phrase" + (active === line[0] ? " on" : "")}>
       <div className="phrase-head">
         <h3>
-          <Sparkles size={19} fill="#ffcf57" stroke="#cd8624" /> Phrase of the day
+          <Sparkles size={19} fill="#ffcf57" stroke="#cd8624" />{" "}
+          {guided ? "Word of the day" : "Phrase of the day"}
         </h3>
         <Mark line={line} />
       </div>
@@ -237,51 +252,56 @@ function Phrase({ d }: { d: Day }) {
         <Words large line={line} />
         <Speaker line={line} />
       </div>
+      <div className="daily-speaking">
+        <button className="text-link" onClick={() => go("shadow", d.n, [line[0]])}>
+          <Mic size={17} /> Practice pronunciation
+        </button>
+        {focus && (
+          <button className="text-link" onClick={() => go("sounds", d.n)}>
+            <AudioLines size={17} /> Review <span lang="ko">{focus}</span>
+          </button>
+        )}
+      </div>
     </section>
   )
 }
-function ReviewNudge({ d }: { d: Day }) {
-  const { due, finished, go, select, log } = useHaru()
-  const marked = Object.keys(log).filter((k) => k.startsWith("saved.") && log[k]?.value).length
+function ReviewNudge() {
+  const { due, deck, go, select } = useHaru()
+  const group = due.slice(0, deck.roundSize)
+  const wordCount = due.filter((id) => words[id]).length
   return (
-    <section className="nudge panel">
+    <section className={"nudge panel" + (due.length ? " ready" : "")}>
       <div className="nudge-art">
         <Friend size={88} kind="cards" />
       </div>
       <div>
-        <h3>
-          {due.length
-            ? "Time for a quick review"
-            : finished.length
-              ? "Your phrase collection"
-              : "Your six-month course"}
-        </h3>
+        <h3>{due.length ? "Time for a quick review" : "Spaced repetition"}</h3>
         <p>
           {due.length
             ? due.length +
               " " +
-              (due.length === 1 ? "phrase is" : "phrases are") +
+              (due.length === 1 ? (wordCount ? "word is" : "phrase is") : "cards are") +
               " ready to recall."
-            : finished.length
-              ? marked + " saved · " + finished.length + " of 180 lessons complete"
-              : "180 short lessons, from hello to sharing opinions."}
+            : deck.next
+              ? "Next review · " + dueLabel(deck.next, deck.now)
+              : "Learn Korean words and revisit them at your own pace."}
         </p>
       </div>
       <button
         className="btn soft small"
-        onClick={() =>
-          due.length
-            ? go("review", d.n, due.slice(0, 12))
-            : select(finished.length ? "notebook" : "course")
-        }
+        onClick={() => (due.length ? go("due", undefined, group) : select("review"))}
       >
-        {due.length ? "Review now" : finished.length ? "Open notebook" : "View course"}
+        {due.length
+          ? due.length > group.length
+            ? "Review " + group.length
+            : "Review now"
+          : "Open review"}
       </button>
     </section>
   )
 }
 export function Today() {
-  const { day, stored } = useHaru()
+  const { day, stored, go, log } = useHaru()
   const d = days[day - 1]
   return (
     <main className="shell today flow">
@@ -291,10 +311,16 @@ export function Today() {
         </p>
       )}
       <Hero d={d} />
+      {day !== 1 && !!log["done.1"]?.value && !log["greeting.1"]?.value && (
+        <button className="btn soft" onClick={() => go("lesson", 1)}>
+          <BookOpen size={19} />
+          New in Greetings · Build my introduction
+        </button>
+      )}
       <div className="home-grid">
         <Quick />
         <Week />
-        <ReviewNudge d={d} />
+        <ReviewNudge />
         <Phrase d={d} />
       </div>
     </main>
@@ -317,7 +343,14 @@ export function Course() {
   const active = path[month]
   const matches = days.filter((d) =>
     query
-      ? [d.title, d.scene, unitOf(d.n), ...d.lines.map((l) => l[1] + " " + l[2])]
+      ? [
+          d.title,
+          d.scene,
+          goals[d.n - 1] ?? "",
+          ...(isGreeting(d.n) ? personalReply(d.n, log) : []),
+          unitOf(d.n),
+          ...d.lines.map((l) => l[1] + " " + l[2]),
+        ]
           .join(" ")
           .toLowerCase()
           .includes(query.toLowerCase().trim()) || String(d.n) === query.trim()
@@ -403,7 +436,7 @@ export function Course() {
                         {isDone ? <Check strokeWidth={3} /> : d.n}
                       </span>
                       <span>
-                        {d.title}
+                        {goals[d.n - 1] ?? d.title}
                         {isCheckpoint(d.n) && <small>Checkpoint</small>}
                       </span>
                       {d.n === day && !isDone ? (
@@ -474,6 +507,14 @@ export function Empty({
 }
 const practices = [
   [
+    "shadow",
+    "Speak aloud",
+    "Get syllable scores, compare pitch and learn how to fix a sound.",
+    "speak",
+    "sky",
+    "2 min",
+  ],
+  [
     "chat",
     "Conversation",
     "Reply in your own words and ask a question back.",
@@ -499,18 +540,10 @@ const practices = [
   ],
   [
     "review",
-    "Flashcards",
-    "Recall a phrase before you reveal it. Your answers set the next review.",
+    "Spaced repetition",
+    "Review words and phrases when they’re due, or start a vocabulary set.",
     "cards",
     "mint",
-    "2 min",
-  ],
-  [
-    "shadow",
-    "Speak aloud",
-    "Listen, record your voice and compare your rhythm.",
-    "speak",
-    "sky",
     "2 min",
   ],
   [
@@ -523,7 +556,7 @@ const practices = [
   ],
 ] as const
 export function Practice() {
-  const { day, go, log, due } = useHaru()
+  const { day, go, log, due, select } = useHaru()
   const [n, pick] = useState(day)
   const d = days[n - 1]
   const [studio, selectStudio] = useState(false)
@@ -547,6 +580,21 @@ export function Practice() {
           <ChevronDown size={18} />
         </div>
       </div>
+      <DeviceAccess />
+      <div className="voice-launch">
+        <button onClick={() => go("live", n)}>
+          <Phone />
+          <span>
+            Live conversation<small>OpenAI · 90s</small>
+          </span>
+        </button>
+        <button onClick={() => go("sounds", n)}>
+          <AudioLines />
+          <span>
+            My sounds<small>Drills & progress</small>
+          </span>
+        </button>
+      </div>
       <div className="practice-grid">
         {practices.map(([m, t, s, art, tint, time]) => (
           <button
@@ -561,7 +609,8 @@ export function Practice() {
                   )
                 return
               }
-              go(m, n, m === "review" ? (due.length ? due.slice(0, 12) : mainIds(d)) : undefined)
+              if (m === "review") select("review")
+              else go(m, n)
             }}
           >
             <span className="practice-top">
@@ -570,7 +619,7 @@ export function Practice() {
             </span>
             <strong>{t}</strong>
             <span className="practice-desc">
-              {m === "review" && due.length ? due.length + " phrases due. " + s : s}
+              {m === "review" && due.length ? due.length + " due. " + s : s}
             </span>
           </button>
         ))}
@@ -605,25 +654,38 @@ export function Practice() {
           Try challenge
         </button>
       </section>
+      <div className="scene-recall">
+        <button
+          className="btn soft"
+          onClick={() => go("review", n, [...lessonIds(d, log, true), cardId(d.lines[7][0])])}
+        >
+          <Layers size={18} /> Day {n} flashcards
+        </button>
+      </div>
     </main>
   )
 }
 export function Notebook() {
-  const { log, day, go, finished, update } = useHaru()
+  const { log, day, go, finished, update, deck } = useHaru()
   const [tab, pick] = useState<"saved" | "learned" | "journal">("saved")
   const [q, search] = useState("")
-  const marked = Object.keys(log)
-    .filter((k) => k.startsWith("saved.") && log[k]?.value && byId[k.slice(6)])
-    .sort((a, b) => log[b].at - log[a].at)
-    .map((k) => k.slice(6))
+  const marked = uniqueCards(
+    Object.keys(log)
+      .filter((k) => k.startsWith("saved.") && log[k]?.value && isCard(k.slice(6)))
+      .sort((a, b) => log[b].at - log[a].at)
+      .map((k) => k.slice(6)),
+  )
   const learned = finished
     .slice()
     .reverse()
-    .flatMap((n) => mainIds(days[n - 1]))
+    .flatMap((n) => lessonIds(days[n - 1], log))
   const set = tab === "saved" ? marked : learned
   const entries = set.filter((k) =>
-    byId[k]?.join(" ").toLowerCase().includes(q.toLowerCase().trim()),
+    cardLine(k, log)?.join(" ").toLowerCase().includes(q.toLowerCase().trim()),
   )
+  const eligible = new Set(entries.filter((id) => !deck.paused.has(id)))
+  const due = deck.due.filter((id) => eligible.has(id))
+  const round = (due.length ? due : [...eligible]).slice(0, deck.roundSize)
   const journals = Object.keys(log)
     .filter((k) => k.startsWith("journal.") && log[k]?.value)
     .sort((a, b) => log[b].at - log[a].at)
@@ -662,10 +724,10 @@ export function Notebook() {
               />
               <button
                 className="btn primary small"
-                disabled={!entries.length}
-                onClick={() => go("review", day, entries)}
+                disabled={!round.length}
+                onClick={() => go(due.length ? "due" : "review", day, round)}
               >
-                Review {entries.length}
+                Review {round.length}
               </button>
             </div>
           )}
@@ -690,7 +752,9 @@ export function Notebook() {
               {!q &&
                 (tab === "saved" ? (
                   <div className="sample">
-                    <LineRow line={days[day - 1].lines[1]} />
+                    <LineRow
+                      line={isGreeting(day) ? days[day - 1].lines[7] : days[day - 1].lines[1]}
+                    />
                   </div>
                 ) : (
                   <button className="btn primary" onClick={() => go("lesson", day)}>
@@ -702,7 +766,19 @@ export function Notebook() {
             <div className="saved-list">
               {entries.map((id) => (
                 <div className="panel" key={id}>
-                  <LineRow tag={"Day " + id.split("-")[0]} line={byId[id]} />
+                  <LineRow
+                    tag={
+                      "Day " +
+                      id.split("-")[0] +
+                      (deck.paused.has(cardId(id))
+                        ? " · Paused"
+                        : deck.dates[cardId(id)]
+                          ? " · " + dueLabel(deck.dates[cardId(id)], deck.now)
+                          : "")
+                    }
+                    line={cardLine(id, log)}
+                    id={id}
+                  />
                 </div>
               ))}
             </div>

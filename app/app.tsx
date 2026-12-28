@@ -1,6 +1,7 @@
 "use client"
 import HaruProvider, { useHaru } from "./store"
 import { Nav, Today, Course, Practice, Notebook } from "./home"
+import { ReviewHub } from "./review-hub"
 import Session from "./session"
 import Modals from "./modals"
 function Views() {
@@ -14,6 +15,8 @@ function Views() {
           <Nav />
           {tab === "course" ? (
             <Course />
+          ) : tab === "review" ? (
+            <ReviewHub />
           ) : tab === "practice" ? (
             <Practice />
           ) : tab === "notebook" ? (

@@ -3,21 +3,20 @@ import { HangulKeys } from "./hangul-keys"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { X, Clock3, Pause, Play, BookOpen, Info, RotateCcw, Globe2 } from "lucide-react"
 import { useHaru, type Run } from "./store"
-import {
-  days,
-  type Day,
-  unitOf,
-  mainIds,
-  isCheckpoint,
-  learnedLines,
-  byId,
-  studios,
-} from "@/course/model"
+import { days, type Day, unitOf, isCheckpoint, studios } from "@/course/model"
+import { cardLine, isCard, isGreeting, lessonIds } from "@/course/greeting-lines"
+import { greetingLesson, vietnamese } from "@/course/greetings"
+import { Greeting, LanguageSwitch } from "./greetings"
 import { type Patch, getResume, ymd, streak, reviewLimit } from "@/course/state"
+import { cardId, newWordLimit, uniqueCards, words } from "@/course/deck"
+import { dueLabel } from "@/course/review"
 import { Friend, Flame as Fire, LineRow, Sheet, Reveal } from "./bits"
-import { Intro, Action, Phrases, Listening, Writer, Recall } from "./learn"
+import { Intro, Action, Phrases, Listening, Writer } from "./learn"
+import { Recall } from "./recall"
+import { SentencePractice } from "./sentence-practice"
 import Studio from "./studio"
 import Shadow from "./voice"
+import Live from "./speech/live"
 import Chat from "./chat"
 
 const labels: Record<string, string> = {
@@ -28,8 +27,13 @@ const labels: Record<string, string> = {
   write: "Writing",
   shadow: "Speaking",
   speak: "Speaking",
+  live: "Live voice",
+  sounds: "My sounds",
   chat: "Conversation",
   review: "Recall",
+  due: "Review",
+  words: "Vocabulary",
+  context: "Words in context",
   mission: "Real-world challenge",
 }
 const clock = (sec: number) =>
@@ -52,9 +56,9 @@ function Mission({ d, next }: { d: Day; next: () => void }) {
           </span>
           <h2>{d.mission}</h2>
         </div>
-        <Reveal label="Show the three phrases">
-          {learnedLines(d).map((line) => (
-            <LineRow key={line[0]} line={line} />
+        <Reveal label={isGreeting(d.n) ? "Show my examples" : "Show the three phrases"}>
+          {lessonIds(d, log, true).map((id) => (
+            <LineRow key={id} line={cardLine(id, log)} id={id} />
           ))}
         </Reveal>
         <Reveal label="Listen for it in a show">
@@ -112,7 +116,8 @@ function Finish({
   run: Run
   again: () => void
 }) {
-  const { log, finished, today, select, go, open } = useHaru()
+  const { log, finished, today, select, go, open, deck } = useHaru()
+  const target = cardId(d.lines[7][0])
   const lesson = run.mode === "lesson"
   const total = finished.length
   const full = total === 180
@@ -169,7 +174,20 @@ function Finish({
             <div className="stat-track">
               <i style={{ width: total / 1.8 + "%" }} />
             </div>
-            <p>Your phrases are in Notebook. Haru will bring them back for review.</p>
+            <p>
+              {isGreeting(d.n)
+                ? "Notebook keeps your question and your own answer."
+                : "Your phrases are in Notebook."}{" "}
+              {deck.dates[target] !== undefined && (
+                <>
+                  Word review · <b lang="ko">{d.lines[7][1]}</b> ·{" "}
+                  {dueLabel(deck.dates[target], deck.now)}
+                </>
+              )}
+            </p>
+            <button className="text-link" onClick={() => select("review")}>
+              See review schedule
+            </button>
           </>
         )}
       </div>
@@ -180,6 +198,11 @@ function Finish({
           <button className="text-link" onClick={() => go("mission", d.n)}>
             Open challenge
           </button>
+          {isGreeting(d.n) && (
+            <button className="text-link" onClick={() => go("chat", d.n)}>
+              Try a role-play
+            </button>
+          )}
         </div>
       )}
       {run.mode === "chat" && (
@@ -211,32 +234,61 @@ function Finish({
   )
 }
 export default function Session({ run }: { run: Run }) {
-  const { log, update, activity, go, due, stop, open, back, modal, tab } = useHaru()
+  const { log, update, activity, go, due, deck, stop, open, back, modal, tab } = useHaru()
   const lesson = run.mode === "lesson"
   const [saved] = useState(() => getResume(log))
   const d = days[(run.mode === "hangul" ? ((run.day - 1) % 30) + 1 : run.day) - 1]
+  const workshops = lesson ? greetingLesson(d.n, log) : []
+  const targets = lessonIds(d, log, true)
+  // An imported completion-only log has no established review routine.
+  // Offer its vocabulary in Review until the learner first rates a card.
   const [warm] = useState(() =>
-    saved?.day === d.n
-      ? saved.ids.filter((id) => byId[id] && (saved.step !== "warm" || due.includes(id)))
-      : due.filter((id) => byId[id] && !mainIds(d).includes(id)).slice(0, reviewLimit(d.n)),
+    d.n === 1
+      ? []
+      : saved?.day === d.n
+        ? saved.ids.filter((id) => isCard(id) && (saved.step !== "warm" || due.includes(id)))
+        : Object.keys(deck.cards).length
+          ? due.filter((id) => isCard(id) && !targets.includes(id)).slice(0, reviewLimit(d.n))
+          : [],
   )
-  const [ids] = useState(
-    () => run.ids?.filter((id) => byId[id]) ?? (due.length ? due.slice(0, 12) : mainIds(d)),
-  )
+  const [ids] = useState(() => {
+    if (run.mode === "context")
+      return uniqueCards(run.ids ?? Object.keys(deck.cards))
+        .filter((id) => words[id] && !deck.paused.has(id) && deck.cards[id])
+        .slice(0, deck.roundSize)
+    if (run.mode === "due")
+      return uniqueCards(run.ids ?? due)
+        .filter((id) => due.includes(id))
+        .slice(0, deck.roundSize)
+    if (run.mode === "words")
+      return uniqueCards(run.ids ?? deck.fresh)
+        .filter((id) => words[id] && !deck.cards[id] && !deck.paused.has(id))
+        .slice(0, newWordLimit)
+    return uniqueCards(run.ids ?? (due.length ? due.slice(0, deck.roundSize) : targets))
+  })
+  const flashcards = ["review", "words", "due", "context"].includes(run.mode)
   const plan = lesson
     ? [
         ...(warm.length ? ["warm"] : []),
-        "meet",
-        "listen",
-        ...(d.n <= 30 ? ["hangul"] : []),
-        "write",
-        "shadow",
-        "chat",
-        "review",
+        ...(workshops.length
+          ? [...workshops.map((s) => "g-" + s.key), "g-recall"]
+          : [
+              "meet",
+              "listen",
+              ...(d.n <= 30 ? ["hangul"] : []),
+              "write",
+              "shadow",
+              "chat",
+              "review",
+            ]),
       ]
     : [run.mode]
   const [pos, set] = useState(() =>
-    lesson && saved?.day === d.n ? Math.max(0, plan.indexOf(saved.step)) : 0,
+    lesson && saved?.day === d.n
+      ? workshops.length && saved.step !== "warm" && !plan.includes(saved.step)
+        ? plan.indexOf("g-" + workshops[0].key)
+        : Math.max(0, plan.indexOf(saved.step))
+      : 0,
   )
   const [done, finish] = useState(false)
   const [pause, freeze] = useState(false)
@@ -244,6 +296,18 @@ export default function Session({ run }: { run: Run }) {
   const [elapsed, time] = useState(() => (lesson && saved?.day === d.n ? saved.time : 0))
   const elapsedRef = useRef(elapsed)
   const step = plan[pos] || plan[0]
+  const index = workshops.findIndex((s) => "g-" + s.key === step)
+  const workshop = workshops[index]
+  const vi = vietnamese(log)
+  const title = workshop
+    ? (vi
+        ? { learn: "Từ và mẫu câu", build: "Ghép câu", speak: "Trò chuyện" }
+        : { learn: "Words & rules", build: "Build it", speak: "Conversation" })[workshop.kind]
+    : step === "g-recall"
+      ? vi
+        ? "Ôn tập"
+        : "Recall"
+      : labels[step]
   const save = useCallback(
     (t: number) => {
       if (lesson && !done && !replace)
@@ -282,6 +346,7 @@ export default function Session({ run }: { run: Run }) {
     const patch: Patch = {}
     if (lesson) {
       patch.resume = null
+      if (workshops.length) patch["greeting." + d.n] = true
       if (!log["done." + d.n]?.value) patch["done." + d.n] = ymd()
       if (!log["done." + d.n]?.value || log.next?.value === d.n)
         patch.next = d.n === 180 ? null : d.n + 1
@@ -330,13 +395,17 @@ export default function Session({ run }: { run: Run }) {
           </button>
           <div className="track-wrap">
             <div className="track-info">
-              <strong>{labels[step]}</strong>
+              <strong>{title}</strong>
               <span>
                 {lesson
-                  ? "Step " + (pos + 1) + " of " + plan.length
-                  : step === "hangul"
-                    ? "Set " + d.n + " of 30"
-                    : d.title}
+                  ? workshops.length
+                    ? pos + 1 + " / " + plan.length
+                    : "Step " + (pos + 1) + " of " + plan.length
+                  : flashcards
+                    ? ids.length + (ids.length === 1 ? " card" : " cards")
+                    : step === "hangul"
+                      ? "Set " + d.n + " of 30"
+                      : d.title}
               </span>
             </div>
             {lesson && (
@@ -373,6 +442,7 @@ export default function Session({ run }: { run: Run }) {
             <span className="eyebrow">
               Day {d.n} · {unitOf(d.n)}
             </span>
+            {workshops.length > 0 && step !== "warm" && <LanguageSwitch />}
             {pos > 0 ? (
               <button onClick={() => move(pos - 1)} className="text-link prev">
                 Previous
@@ -388,6 +458,8 @@ export default function Session({ run }: { run: Run }) {
         <div className="exercise flow" key={step}>
           {step === "warm" ? (
             <Recall ids={warm} review next={advance} />
+          ) : workshop ? (
+            <Greeting step={workshop} following={workshops[index + 1]} day={d.n} next={advance} />
           ) : step === "meet" ? (
             <Phrases {...props} />
           ) : step === "listen" ? (
@@ -396,21 +468,31 @@ export default function Session({ run }: { run: Run }) {
             <Studio index={d.n} next={advance} solo={!lesson} />
           ) : step === "write" ? (
             <Writer {...props} />
-          ) : step === "shadow" || step === "speak" ? (
+          ) : step === "shadow" || step === "speak" || step === "sounds" ? (
             <Shadow {...props} />
+          ) : step === "live" ? (
+            <Live {...props} />
           ) : step === "chat" ? (
             <Chat {...props} />
           ) : step === "mission" ? (
             <Mission d={d} next={advance} />
+          ) : step === "context" ? (
+            <SentencePractice ids={ids} close={close} />
           ) : (
-            <Recall ids={lesson ? mainIds(d) : ids} next={advance} solo={!lesson} />
+            <Recall
+              ids={lesson ? targets : ids}
+              next={lesson ? advance : close}
+              solo={!lesson}
+              introduce={run.mode === "words"}
+            />
           )}
         </div>
       </main>
       {pause && (
         <Sheet title="Practice paused" close={() => freeze(false)}>
           <p>
-            {d.title} · {clock(elapsed)} of {lesson ? "about 10 minutes" : "practice"}
+            {step === "context" ? labels[step] : flashcards ? "Spaced repetition" : d.title} ·{" "}
+            {clock(elapsed)} of {lesson ? "about 10 minutes" : "practice"}
           </p>
           <p>Take the time you need. There’s no penalty for going over.</p>
           <button className="btn primary" onClick={() => freeze(false)}>

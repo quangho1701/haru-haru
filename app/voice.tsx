@@ -1,24 +1,37 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Mic, Play, Pause, Square, Eye, EyeOff } from "lucide-react"
+import { Mic, Square, Eye, EyeOff, AudioLines, ArrowLeft } from "lucide-react"
 import { useHaru } from "./store"
 import { Words, SoundPair, Mark, Tip } from "./bits"
 import { Action, Intro, type Move } from "./learn"
-import { learnedLines } from "@/course/model"
+import { learnedLines, type Line } from "@/course/model"
+import { isGreeting, personalReply } from "@/course/greeting-lines"
+import { reference } from "@/course/speech"
+import { Breakdown } from "./greeting-breakdown"
+import { Clip } from "./speech/report"
+import { Progress } from "./speech/progress"
+import { newRecorder } from "./speech/client"
 
-function Recorder() {
+export function Recorder({
+  line,
+  isolate,
+  language = "vi",
+}: {
+  line?: Line
+  isolate?: (l: Line) => void
+  language?: "en" | "vi"
+}) {
   const { stop, active } = useHaru()
-  const [state, phase] = useState<"ready" | "request" | "record" | "playing">("ready")
+  const [state, phase] = useState<"ready" | "request" | "record">("ready")
   const [time, setTime] = useState(0)
   const [message, error] = useState("")
-  const [url, show] = useState("")
-  const urlRef = useRef("")
+  const [take, show] = useState<{ clip: Blob; id: number }>()
   const stream = useRef<MediaStream | null>(null)
   const recording = useRef<MediaRecorder | null>(null)
   const timer = useRef<number>(0)
-  const player = useRef<HTMLAudioElement>(null)
   const alive = useRef(true)
   const attempt = useRef(0)
+  const controls = useRef<HTMLElement>(null)
   const release = useCallback(() => {
     stream.current?.getTracks().forEach((t) => t.stop())
     stream.current = null
@@ -39,7 +52,6 @@ function Recorder() {
     alive.current = true
     const standby = () => {
       cancel()
-      player.current?.pause()
     }
     const pause = () => {
       if (document.hidden) standby()
@@ -51,12 +63,10 @@ function Recorder() {
       cancel()
       window.removeEventListener("haru-pause", standby)
       document.removeEventListener("visibilitychange", pause)
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current)
     }
   }, [cancel])
   useEffect(() => {
     if (active) {
-      player.current?.pause()
       if (recording.current) halt()
       else if (state === "request") cancel()
     }
@@ -69,7 +79,8 @@ function Recorder() {
       return
     }
     stop()
-    player.current?.pause()
+    controls.current?.scrollIntoView({ block: "center" })
+    show(undefined)
     error("")
     const id = ++attempt.current
     phase("request")
@@ -83,14 +94,14 @@ function Recorder() {
         return
       }
       stream.current = s
-      const rec = new MediaRecorder(s)
+      const rec = newRecorder(s)
       recording.current = rec
       const parts: Blob[] = []
       rec.ondataavailable = (e) => {
         if (e.data.size) parts.push(e.data)
       }
       rec.onerror = () => {
-        if (alive.current) {
+        if (alive.current && attempt.current === id) {
           error("The microphone stopped. You can continue aloud.")
           cancel()
         }
@@ -102,9 +113,7 @@ function Recorder() {
           error("That recording was very short. Try a full sentence.")
           return
         }
-        if (urlRef.current) URL.revokeObjectURL(urlRef.current)
-        urlRef.current = URL.createObjectURL(clip)
-        show(urlRef.current)
+        show({ clip, id })
       }
       rec.start()
       phase("record")
@@ -116,8 +125,8 @@ function Recorder() {
         if (sec >= 25) halt()
       }, 250)
     } catch {
-      release()
       if (!alive.current || attempt.current !== id) return
+      release()
       phase("ready")
       error(
         "No microphone access. You can still repeat the line aloud, then play the example to compare.",
@@ -125,130 +134,198 @@ function Recorder() {
     }
   }
   return (
-    <section className="recorder">
-      {url && (
-        <audio
-          ref={player}
-          src={url}
-          onEnded={() => phase("ready")}
-          onPause={() => {
-            if (state === "playing") phase("ready")
-          }}
-          onError={() =>
-            error("This device couldn’t play the recording. Try again or practice aloud.")
-          }
-        />
-      )}
-      <div className="button-row">
-        {state === "record" ? (
-          <button className="btn recording" onClick={halt}>
-            <Square fill="currentColor" />
-            Stop · {time}s
-          </button>
-        ) : state === "request" ? (
-          <button className="btn ghost" onClick={cancel}>
-            Cancel mic request
-          </button>
-        ) : (
-          <button className="btn mic-button" onClick={start}>
-            <Mic />
-            {url ? "Record again" : "Record myself"}
-          </button>
-        )}
-        {url && state !== "record" && state !== "request" && (
-          <button
-            className="btn soft"
-            onClick={() => {
-              stop()
-              if (state === "playing") {
-                player.current?.pause()
-                return
-              }
-              if (player.current) {
-                player.current.currentTime = 0
-                player.current
-                  .play()
-                  .then(() => phase("playing"))
-                  .catch(() => {
-                    phase("ready")
-                    error("Tap again to play the recording.")
-                  })
-              }
-            }}
-          >
-            {state === "playing" ? <Pause /> : <Play />}
-            {state === "playing" ? "Pause" : "Hear myself"}
-          </button>
-        )}
-      </div>
-      <div aria-live="polite">
-        {message ? (
-          <p className="try-again">{message}</p>
-        ) : (
-          <p className="micro-hint">
-            {state === "record"
-              ? "Speak now. Recording stops at 25 seconds."
-              : url
-                ? "Compare your ending with the example, then try again."
-                : "Optional. Recording stays here and is discarded when you move on."}
-          </p>
-        )}
-      </div>
-    </section>
+    <>
+      <section className="recorder" ref={controls}>
+        <div className="button-row">
+          {state === "record" ? (
+            <button className="btn recording" onClick={halt}>
+              <Square fill="currentColor" /> Stop · {time}s
+            </button>
+          ) : state === "request" ? (
+            <button className="btn ghost" onClick={cancel}>
+              Cancel mic request
+            </button>
+          ) : (
+            <button className="btn mic-button" onClick={start}>
+              <Mic />
+              {take ? "Record again" : "Record myself"}
+            </button>
+          )}
+        </div>
+        <div aria-live="polite">
+          {message ? (
+            <p className="try-again">{message}</p>
+          ) : (
+            !take && (
+              <p className="micro-hint" lang={language}>
+                {language === "en"
+                  ? state === "record"
+                    ? "Speak in Korean. Recording stops after 25 seconds."
+                    : "Listen back on this device. Choose Chấm phát âm to send this clip and the target sentence for scoring."
+                  : state === "record"
+                    ? "Nói bằng tiếng Hàn. Tự dừng sau 25 giây."
+                    : "Thu trên máy để so ngữ điệu. Bạn có thể chọn chấm bằng Lingolix sau khi thu."}
+              </p>
+            )
+          )}
+        </div>
+      </section>
+      {take && <Clip clip={take.clip} key={take.id} line={line} isolate={isolate} retry={start} />}
+    </>
   )
 }
+type Tab = "repeat" | "free" | "progress"
 export default function Shadow({ d, next, solo }: Move) {
-  const { stop, update } = useHaru()
+  const { stop, update, run, go, log } = useHaru()
+  const [tab, select] = useState<Tab>(run?.mode === "sounds" ? "progress" : "repeat")
   const [round, set] = useState(0)
+  const [custom, choose] = useState<Line[]>()
+  const [part, focus] = useState<Line>()
   const [blind, hide] = useState(false)
-  const lines = solo ? learnedLines(d) : [d.lines[1], d.lines[5]]
-  const line = lines[round]
+  const [initial] = useState(() => run?.ids?.map(reference).filter((l): l is Line => !!l))
+  const primary = isGreeting(d.n) ? personalReply(d.n, log) : d.lines[1]
+  const practice = isGreeting(d.n) ? [d.lines[0], primary, d.lines[5]] : learnedLines(d)
+  const lines = custom ?? (solo ? (initial?.length ? initial : practice) : [primary, d.lines[5]])
+  const line = part ?? lines[round]
   const end = round + 1 === lines.length
+  function change(to: Tab, list?: Line[]) {
+    stop()
+    hide(false)
+    select(to)
+    set(0)
+    choose(list)
+    focus(undefined)
+    window.scrollTo(0, 0)
+  }
   function advance() {
     stop()
     if (end) {
+      if (custom) return change("progress")
       update({ ["spoken." + d.n]: true })
       next()
       return
     }
-    const i = round + 1
-    set(i)
+    set(round + 1)
     hide(false)
     window.scrollTo(0, 0)
   }
+  function isolate(l?: Line) {
+    stop()
+    hide(false)
+    focus(l)
+    window.scrollTo(0, 0)
+  }
+  const free = tab === "free" && !part
   return (
     <>
       <Intro
-        title="Speak aloud"
-        copy="Listen to the rhythm. Say the line with the speaker, then try it on your own."
+        title={custom || part ? "Sound practice" : "Speak aloud"}
+        copy={
+          part
+            ? "Tập âm này trước, sau đó quay lại nói cả câu."
+            : custom
+              ? "Từ âm đơn đến câu giao tiếp. Thu lại để kiểm tra tiến bộ."
+              : free
+                ? "Thử trả lời bằng tiếng Hàn mà không nhìn câu mẫu."
+                : tab === "progress"
+                  ? "Ôn các âm hay nhầm và theo dõi điểm của bạn."
+                  : "Nghe mẫu, nói theo rồi thử lại bằng giọng của bạn."
+        }
         art="speak"
       />
-      <div className="panel work shadow">
-        <div className="spread">
-          <span className="eyebrow">
-            Phrase {round + 1} / {lines.length}
-          </span>
-          <Mark line={line} />
-        </div>
-        <div className="shadow-line">
-          {blind ? <h2>{line[2]}</h2> : <Words large line={line} />}
-          <SoundPair line={line} />
-          <button className="text-link" onClick={() => hide(!blind)}>
-            {blind ? <Eye size={18} /> : <EyeOff size={18} />}
-            {blind ? "Show Korean" : "Hide Korean"}
+      {solo &&
+        !part &&
+        (custom ? (
+          <button className="text-link" onClick={() => change("progress")}>
+            <ArrowLeft size={17} />
+            Về âm cần luyện
           </button>
-        </div>
-        <Recorder key={line[0]} />
-      </div>
-      <Tip>
-        {line[1].endsWith("?")
-          ? "Listen to the rise or fall at the end of the question. Copy the speaker’s last two syllables, then try the whole line."
-          : "Try it slowly once. Then match the speaker’s pauses and final syllable at normal speed."}
-      </Tip>
-      <Action
-        button={end ? (solo ? "Finish speaking" : "Try a conversation") : "I said it · next phrase"}
-        onClick={advance}
-      />
+        ) : (
+          <div className="seg speech-tabs" role="group" aria-label="Speaking practice" lang="vi">
+            {(["repeat", "free", "progress"] as const).map((key, i) => (
+              <button
+                key={key}
+                aria-pressed={tab === key}
+                onClick={() => {
+                  if (tab !== key) change(key)
+                }}
+              >
+                {["Theo mẫu", "Tự nói", "Âm yếu"][i]}
+              </button>
+            ))}
+          </div>
+        ))}
+      {tab === "progress" ? (
+        <Progress day={d.n} start={(list) => change("repeat", list)} />
+      ) : (
+        <>
+          <div className="panel work shadow" key={free ? "free" : line[0]}>
+            {free ? (
+              <div className="shadow-line">
+                <span className="eyebrow">{d.title}</span>
+                <p>{d.scene}</p>
+                <SoundPair line={d.lines[0]} />
+                <small lang="vi">
+                  Nghe câu mở đầu hoặc nói tự do. Lingolix sẽ tự chép lời bạn.
+                </small>
+              </div>
+            ) : (
+              <>
+                <div className="spread">
+                  <span className="eyebrow">
+                    {part ? "Luyện âm riêng" : "Phrase " + (round + 1) + " / " + lines.length}
+                  </span>
+                  {line === primary && isGreeting(d.n) ? (
+                    <Mark line={line} id={d.n + "-9"} />
+                  ) : (
+                    /^\d+-\d+$/.test(line[0]) && <Mark line={line} />
+                  )}
+                </div>
+                <div className="shadow-line">
+                  {blind ? <h2>{line[2]}</h2> : <Words large line={line} />}
+                  <SoundPair line={line} />
+                  <button className="text-link" onClick={() => hide(!blind)}>
+                    {blind ? <Eye size={18} /> : <EyeOff size={18} />}
+                    {blind ? "Show Korean" : "Hide Korean"}
+                  </button>
+                </div>
+              </>
+            )}
+            {!free && !part && !blind && isGreeting(d.n) && <Breakdown key={line[0]} line={line} />}
+            <Recorder line={free ? undefined : line} isolate={part ? undefined : isolate} />
+          </div>
+          {!free && !line[0].startsWith("h") && (
+            <Tip>
+              {line[1].endsWith("?")
+                ? "Nghe kỹ hướng giọng hai tiếng cuối câu hỏi, bắt chước rồi thử lại cả câu."
+                : "Đọc chậm một lần. Sau đó thử bắt chước nhịp ngắt và âm cuối ở tốc độ tự nhiên."}
+            </Tip>
+          )}
+          {solo && !custom && !part && (
+            <button className="text-link" onClick={() => go("live", d.n)}>
+              <AudioLines size={19} /> Live conversation · OpenAI
+            </button>
+          )}
+          {part ? (
+            <Action button="Quay lại luyện cả câu" onClick={() => isolate()} />
+          ) : (
+            <Action
+              button={
+                free
+                  ? "Finish speaking"
+                  : end
+                    ? custom
+                      ? "Xem lại âm cần luyện"
+                      : solo
+                        ? "Finish speaking"
+                        : "Try a conversation"
+                    : "I said it · next phrase"
+              }
+              onClick={free ? next : advance}
+            />
+          )}
+        </>
+      )}
     </>
   )
 }

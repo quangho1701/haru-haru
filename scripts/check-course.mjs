@@ -1,37 +1,13 @@
 import { readFileSync, statSync } from "node:fs"
 import assert from "node:assert/strict"
-import { createRequire } from "node:module"
-import { fileURLToPath } from "node:url"
-import { dirname, join } from "node:path"
-import ts from "typescript"
-
-// Compile just the local course modules in memory for Node without writing generated files.
-const root = join(dirname(fileURLToPath(import.meta.url)), "..")
-const data = join(root, "course")
-const json = createRequire(join(data, "model.ts"))
-const modules = new Map()
-function course(name) {
-  if (name.endsWith(".json")) return json(name)
-  if (modules.has(name)) return modules.get(name)
-  assert.match(name, /^\.\/(?:model|dialogue|state|hangul)$/)
-  const source = readFileSync(join(data, name + ".ts"), "utf8")
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.CommonJS,
-      esModuleInterop: true,
-    },
-  })
-  const exports = {}
-  Function("exports", "require", outputText)(exports, course)
-  modules.set(name, exports)
-  return exports
-}
+import { join } from "node:path"
+import { course, root } from "./load-course.mjs"
 const { days, studios, extra, byId, mainIds, normalize } = course("./model")
 const { compose, keysFor } = course("./hangul")
-const { respond, expectedTurns, useWeights } = course("./dialogue")
-const { schedule, readReview, reviewLimit, dueCards, recommend, offset, streak, validLog } =
-  course("./state")
+const { respond, expectedTurns, useWeights: loadWeights } = course("./dialogue")
+const { recommend, offset, streak, validLog, reviewLimit } = course("./state")
+const { buildDeck, interleave, planReview } = course("./deck")
+const { dueDay } = course("./review")
 assert.equal(days.length, 180)
 assert.equal(studios.length, 30)
 assert.equal(new Set(days.map((d) => d.title)).size, days.length)
@@ -55,7 +31,7 @@ for (let i = 44032; i <= 55203; i++) {
   assert.equal(compose(keysFor(c)), c, c)
 }
 const file = readFileSync(join(root, "public/brain/ko-128.bin"))
-useWeights(
+loadWeights(
   JSON.parse(readFileSync(join(root, "public/brain/tokens.json"), "utf8")),
   file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
 )
@@ -106,17 +82,26 @@ for (const [i, d] of days.entries()) {
   assert.equal(recommend(log), d.n)
   const day = offset(start, i),
     at = Date.now()
-  const review = dueCards(log, day)
+  const now = new Date(day + "T12:00:00").getTime()
+  const deck = buildDeck(log, now)
+  const review = interleave(deck.due)
   assert(review.length <= reviewLimit(d.n), d.title + " review backlog")
   for (const id of [...review, ...mainIds(d)]) {
-    const { due, level } = schedule(readReview(log, id), "good", day)
-    log["card." + id] = { at, value: due + "/" + level }
+    const card = planReview(deck, id, 3, now)
+    const date = dueDay(card.due)
+    assert(date > day)
+    deck.dates[id] = date
+    deck.load.set(date, (deck.load.get(date) ?? 0) + 1)
+    log["card." + id] = { at, value: JSON.stringify(card) }
   }
   log["done." + d.n] = { at, value: day }
   log["active." + day] = { at, value: true }
   assert.equal(streak(log, day), d.n)
   assert(validLog(log))
 }
+const end = buildDeck(log, Date.parse(offset(start, 180) + "T12:00:00"))
+assert.equal(Object.keys(end.dates).length, 716)
+assert.ok(end.due.includes("180-7"))
 assert.equal(respond("오늘 점심 뭐 먹었어요?", days[0], "free").reply[0], "lunch")
 assert.equal(respond("저는 수빈이에요.", days[0], "answer").phase, "ask")
 assert.equal(respond("밥 먹어요.", days[0], "answer").phase, "answer")

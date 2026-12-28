@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,14 +17,27 @@ import {
   validLog,
   ymd,
   daysCompleted,
-  dueCards,
   recommend,
 } from "@/course/state"
+import { buildDeck, type Deck } from "@/course/deck"
 import { lineDay, type Line } from "@/course/model"
 
-export type Tab = "today" | "course" | "practice" | "notebook"
+export type Tab = "today" | "course" | "review" | "practice" | "notebook"
 export type Mode =
-  "lesson" | "listen" | "speak" | "hangul" | "chat" | "review" | "write" | "mission" | "shadow"
+  | "lesson"
+  | "listen"
+  | "speak"
+  | "live"
+  | "sounds"
+  | "hangul"
+  | "chat"
+  | "review"
+  | "due"
+  | "words"
+  | "context"
+  | "write"
+  | "mission"
+  | "shadow"
 export type Run = { mode: Mode; day: number; ids?: string[]; seed: number }
 export type Modal = "settings" | "progress" | "about" | "voice" | "chatgpt" | "reset" | null
 export type Go = (mode: Mode, day?: number, ids?: string[], replace?: boolean) => void
@@ -34,6 +48,7 @@ type App = {
   day: number
   finished: number[]
   due: string[]
+  deck: Deck
   ready: boolean
   status: string
   stored: boolean
@@ -60,20 +75,24 @@ type App = {
 const Context = createContext<App>(null!)
 export const useHaru = () => useContext(Context)
 const defaultTab: Tab = "today"
-const tabs: Tab[] = ["today", "course", "practice", "notebook"]
+const tabs: Tab[] = ["today", "course", "review", "practice", "notebook"]
 const modes: Mode[] = [
   "lesson",
   "listen",
   "speak",
+  "live",
+  "sounds",
   "hangul",
   "chat",
   "review",
+  "due",
+  "words",
+  "context",
   "write",
   "mission",
   "shadow",
 ]
 const validDay = (n: number) => Number.isInteger(n) && n > 0 && n <= 180
-const newTime = () => Date.now()
 export default function HaruProvider({
   children,
   account,
@@ -85,7 +104,7 @@ export default function HaruProvider({
   const [log, setLog] = useState<Log>({})
   const ref = useRef<Log>({})
   const [ready, setReady] = useState(false)
-  const [today, setToday] = useState("2026-01-01")
+  const [now, setNow] = useState(() => new Date("2026-01-01T12:00:00").getTime())
   const [status, setStatus] = useState(account ? "Syncing…" : "On this device")
   const [stored, setStored] = useState(true)
   const [tab, setTab] = useState<Tab>(defaultTab)
@@ -109,6 +128,7 @@ export default function HaruProvider({
   }, [])
   const persist = useCallback(
     (state: Log) => {
+      setNow(Date.now())
       ref.current = state
       setLog(state)
       try {
@@ -182,7 +202,6 @@ export default function HaruProvider({
   const activity = useCallback(
     (extra: Patch = {}) => {
       const now = ymd()
-      setToday(now)
       update({ ["active." + now]: true, ...extra })
     },
     [update],
@@ -231,7 +250,11 @@ export default function HaruProvider({
         const fail = () => {
           if (playToken.current !== token) return
           setActive("")
-          notice("Tap play to listen, or read the Korean line below.")
+          notice(
+            id.startsWith("local-")
+              ? "No Korean voice is available for this word. Choose a sample to hear it."
+              : "Tap play to listen, or read the Korean line below.",
+          )
         }
         const fallback = () => {
           if (token !== playToken.current || failed) return
@@ -293,7 +316,8 @@ export default function HaruProvider({
         mode === "hangul"
           ? (((day ?? recommend(ref.current)) - 1) % 30) + 1
           : (day ?? recommend(ref.current))
-      nav(tab, { mode, day: validDay(n) ? n : 1, ids, seed: newTime() }, replace || !!run)
+      const seed = Math.max(Date.now(), (run?.seed ?? 0) + 1)
+      nav(tab, { mode, day: validDay(n) ? n : 1, ids, seed }, replace || !!run)
     },
     [nav, run, tab],
   )
@@ -324,12 +348,13 @@ export default function HaruProvider({
         const other = JSON.parse(e.newValue)
         if (validLog(other)) {
           ref.current = merge(ref.current, other)
+          setNow(Date.now())
           setLog(ref.current)
         }
       } catch {}
     }
     const wake = () => {
-      setToday(ymd())
+      setNow(Date.now())
       void sync()
     }
     const visibility = () => {
@@ -343,7 +368,6 @@ export default function HaruProvider({
     window.addEventListener("popstate", restore)
     window.addEventListener("online", wake)
     document.addEventListener("visibilitychange", visibility)
-    const midnight = window.setInterval(() => setToday(ymd()), 30000)
     // On a new device, give the private progress request a chance to restore
     // its bookmark before the learner can open a different lesson.
     let current = true
@@ -367,7 +391,7 @@ export default function HaruProvider({
       } catch {
         setStored(false)
       }
-      setToday(ymd())
+      setNow(Date.now())
       const fresh = account && !Object.keys(ref.current).length
       if (fresh) deadline = window.setTimeout(showHome, 3000)
       else showHome()
@@ -385,7 +409,6 @@ export default function HaruProvider({
       window.removeEventListener("popstate", restore)
       window.removeEventListener("online", wake)
       document.removeEventListener("visibilitychange", visibility)
-      clearInterval(midnight)
       stop()
     }
   }, [storeKey, sync, stop, account])
@@ -399,7 +422,18 @@ export default function HaruProvider({
   }, [back])
   const day = useMemo(() => recommend(log), [log])
   const finished = useMemo(() => daysCompleted(log), [log])
-  const due = useMemo(() => dueCards(log, today), [log, today])
+  const deck = useMemo(() => buildDeck(log, now), [log, now])
+  const { today, due, nextTime } = deck
+  useLayoutEffect(() => {
+    if (!ready) return
+    // Register the next tick before exposing the countdown. Count from the
+    // displayed time so a slow render doesn't push a retry into the future.
+    const midnight = new Date(now).setHours(24, 0, 0, 0)
+    const deadline = Math.min(now + 60_000, midnight, nextTime)
+    const delay = Math.min(60_000, Math.max(0, deadline - Date.now()))
+    const wake = window.setTimeout(() => setNow(Date.now()), delay)
+    return () => clearTimeout(wake)
+  }, [now, nextTime, ready])
   const readSetting = String(log.reading?.value ?? "auto")
   const reading = (line: Line) =>
     readSetting === "on" || (readSetting === "auto" && lineDay(line[0]) <= 14)
@@ -413,6 +447,7 @@ export default function HaruProvider({
         day,
         finished,
         due,
+        deck,
         ready,
         status,
         stored,

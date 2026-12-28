@@ -11,6 +11,7 @@ import {
   Smartphone,
 } from "lucide-react"
 import { Sheet, Reveal, Friend, Tip } from "./bits"
+import { DeviceAccess } from "./speech/device"
 import { useHaru } from "./store"
 import { days, speakingPrompt } from "@/course/model"
 import { streak } from "@/course/state"
@@ -35,8 +36,8 @@ function Settings() {
           onChange={(e) => update({ name: e.target.value })}
         />
         <small>
-          Use Hangul for a personalized introduction in lesson one. You can also use an example
-          name.
+          In Greetings, tap the name above the exercise to choose your Korean spelling. You can use
+          a practice name.
         </small>
       </div>
       <div className="setting-row">
@@ -54,6 +55,7 @@ function Settings() {
           ))}
         </div>
       </div>
+      <DeviceAccess settings />
       <div className="setting-row settings-group">
         Romanization
         <div className="seg">
@@ -102,7 +104,7 @@ function Settings() {
           {status === "Synced"
             ? "Progress, preferences and your notebook sync to your private site."
             : status === "On this device"
-              ? "This preview saves in your browser. The private site also syncs progress when signed in."
+              ? "Progress and review dates stay in this browser. Download a backup before switching devices or clearing browser data."
               : "Haru saves locally first and retries sync when you return."}
         </small>
         <button
@@ -141,8 +143,8 @@ function Settings() {
         </button>
         {install && (
           <p>
-            Open the private link in your phone’s browser. On iPhone, use Safari’s Share menu and
-            choose Add to Home Screen. On Android, open Chrome’s menu and choose Add to Home screen.
+            Open Haru in your phone’s browser. On iPhone, use Safari’s Share menu and choose Add to
+            Home Screen. On Android, open Chrome’s menu and choose Add to Home screen.
           </p>
         )}
         <button className="dialog-link" onClick={() => open("about")}>
@@ -157,7 +159,7 @@ function Settings() {
   )
 }
 function Progress() {
-  const { open, log, today, finished, due, go, day } = useHaru()
+  const { open, log, today, finished, due, go, day, deck } = useHaru()
   const count = streak(log, today)
   const total = Object.keys(log).filter((k) => k.startsWith("active.") && log[k]?.value).length
   const hang = Object.keys(log).filter((k) => k.startsWith("hang.") && log[k]?.value).length
@@ -215,14 +217,20 @@ function Progress() {
         </div>
       </div>
       <p>
-        A finished lesson or practice round counts as an active day. A break resets your streak, but
-        you keep your course progress and stickers.
+        A card rating, finished lesson or practice round counts as an active day. A break resets
+        your streak, but you keep your course progress and stickers.
       </p>
       {due.length > 0 && (
-        <button className="btn primary" onClick={() => go("review", day, due.slice(0, 12))}>
-          Review due phrases ({due.length})
+        <button
+          className="btn primary"
+          onClick={() => go("due", day, due.slice(0, deck.roundSize))}
+        >
+          Review due cards ({Math.min(due.length, deck.roundSize)})
         </button>
       )}
+      <button className="text-link" onClick={() => go("sounds", day)}>
+        My sounds · Speaking progress
+      </button>
     </Sheet>
   )
 }
@@ -297,9 +305,10 @@ function Guide() {
       <div className="about-copy">
         <h3>Ten minutes a day</h3>
         <p>
-          Meet three useful lines. Listen for them in a short scene, sound out Hangul and write.
-          Copy the rhythm, answer a question, then ask one back. Try once more with the hints
-          hidden.
+          In Greetings, choose your name and tap a speaker to hear each word. Notice where “am”
+          goes, build the sentence, then try it aloud. Change one detail and try again. In the
+          conversation, listen first and answer before showing your line. Tap Tiếng Việt for
+          Vietnamese explanations. Hangul and writing are available separately in Practice.
         </p>
         <p>
           Ten minutes across 180 days is 30 hours. Use that time to build confidence in specific
@@ -310,9 +319,9 @@ function Guide() {
       <Reveal label="Hướng dẫn bằng tiếng Việt">
         <div className="about-copy" lang="vi">
           <p>
-            <b>Ngày đầu.</b> Chọn Start lesson, nghe ba câu rồi nói theo. Chạm nút hình rùa để nghe
-            chậm. Thay tên trong câu <span lang="ko">저는 민지예요</span> và hỏi lại{" "}
-            <span lang="ko">이름이 어떻게 되세요?</span> (Bạn tên gì ạ?).
+            <b>Ngày đầu.</b> Chọn Start lesson rồi chạm Tiếng Việt. Nhấn vào tên để chọn cách viết.
+            Nghe từng phần, xem vì sao “là” đứng cuối, rồi tự ghép câu. Thử thay tên để xem đuôi câu
+            có đổi không. Khi trò chuyện, nghe câu hỏi và tự đáp trước khi xem gợi ý.
           </p>
           <p>
             <b>Đọc và viết.</b> Trong Hangul studio, chạm chữ để nghe, sau đó dùng ngón tay tô theo.
@@ -322,13 +331,20 @@ function Guide() {
           <p>
             <b>Trò chuyện.</b> Chọn Conversation rồi Ask Haru để tự đặt câu hỏi ngay. Trong
             Role-play, hãy trả lời rồi hỏi lại. Get a hint hiện câu gợi ý. Switch roles giúp bạn chủ
-            động mở lời. Muốn trò chuyện tự do hơn, chọn Open-ended practice in ChatGPT, sao chép
-            lời dẫn và dán vào cuộc trò chuyện mới.
+            động mở lời. Để nói trực tiếp, chọn Practice → Live conversation. Sau cuộc gọi, chạm
+            Nghe lại và chấm ở lượt bạn muốn kiểm tra.
           </p>
           <p>
-            <b>Ôn tập.</b> Thử nhớ trước khi mở đáp án. Chọn Again nếu quên, Got it nếu nhớ, Easy
-            nếu rất dễ. Sau khoảng hai phút, Go to today’s lesson đưa bạn đến bài mới. Dùng Practice
-            để ôn tiếp khi rảnh.
+            <b>Phát âm.</b> Ghép xong một câu hoặc chọn Practice → Speak aloud. Nghe mẫu, bấm Record
+            myself và Stop. Xem ngữ điệu hoặc chọn Chấm phát âm, chạm vào âm tiết để nghe đoạn cần
+            sửa. Hôm sau mở My sounds để luyện lại những âm hay bị đánh dấu.
+          </p>
+          <p>
+            <b>Ôn cách quãng.</b> Vào Review để ôn từ và câu đến hạn. Chọn Tiếng Việt trong Review
+            settings nếu muốn xem nghĩa của từ và câu ví dụ bằng tiếng Việt. Thử nói hoặc gõ tiếng
+            Hàn trước khi xem đáp án. Chọn Again nếu quên, Hard nếu nhớ đúng nhưng mất công, Got it
+            nếu tự nhớ được, Easy nếu nhớ ngay. Go to today’s lesson đưa bạn đến bài mới. Phần còn
+            lại vẫn chờ trong Review.
           </p>
           <p>
             <b>Duy trì mỗi ngày.</b> Bấm đồng hồ để nghỉ. Save and close lưu bước hiện tại. Để tập
@@ -346,18 +362,31 @@ function Guide() {
       </Reveal>
       <Reveal label="How review works">
         <p>
-          Use the memory cards honestly. Easy phrases wait longer. A phrase rated “Again” comes back
-          at the end of your round and the next day. The first month starts with up to nine cards.
-          After that you may see up to 15. Move on after about two minutes and come back to the rest
-          in Practice.
+          Open Review to learn words or practice due cards. The word of the day joins the schedule
+          after a lesson. Haru uses the time between attempts and your ratings to plan each card’s
+          next review. Choose Again when you forget. Try again in ten minutes, or once at the end of
+          your round if there’s room. Hard still means you remembered correctly.
+        </p>
+        <p>
+          Lesson warm-ups include up to nine cards during the first month, then up to 15. Move on
+          after about two minutes and return to Review for the rest. A bookmark alone won’t schedule
+          a card. Start it in Saved when you’re ready.
         </p>
       </Reveal>
       <Reveal label="Voice, AI & privacy">
         <div className="about-copy">
           <p>
-            Lesson voices are synthetic Korean speech from Supertonic 3. Shadowing records audio in
-            this browser for playback. Haru does not upload these recordings. Leaving the activity
-            discards them.
+            Lesson voices are synthetic Korean speech from Supertonic 3. Recording and comparing
+            pitch run locally. Choosing Chấm phát âm sends the recorded clip and, for a guided
+            exercise, the model sentence to Lingolix for scoring. This can include your chosen name.
+            You can use fictional details. Custom words use a Korean voice on your device if
+            available. Speaking history keeps scores, exercise IDs and practice sounds. Clear it in
+            My sounds.
+          </p>
+          <p>
+            Live calls stream your mic to OpenAI. Optional coaching sends selected score details or
+            a transcript to OpenAI. These services may incur charges. Haru keeps clips and
+            conversation text in memory only. Leaving the activity discards them.
           </p>
           <p>
             Guided AI uses a small Korean text model on your device to match what you say to written
@@ -378,7 +407,31 @@ function Guide() {
             <a href="https://everydaykorean.org/method/" target="_blank" rel="noreferrer">
               Everyday Korean
             </a>
-            . The scenes and exercises are original.
+            . The scenes and exercises are original. The Greetings lessons draw on the{" "}
+            <a
+              href="https://www.iksi.or.kr/lms/crse/crseApply.do?crseNo=121519"
+              target="_blank"
+              rel="noreferrer"
+            >
+              King Sejong beginner course
+            </a>
+            , the{" "}
+            <a
+              href="https://ysk.upenn.domains/ysk1/chapter/lesson1/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              University of Pennsylvania’s introduction lesson
+            </a>{" "}
+            and{" "}
+            <a
+              href="https://blog.talktomeinkorean.com/stop-saying-mweoyeyo-use-eoddeohge-doeseyo/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Talk To Me In Korean’s notes on polite questions
+            </a>
+            .
           </p>
           <p>
             Explore the{" "}
@@ -402,6 +455,18 @@ function Guide() {
               ACTFL Can-Do Statements
             </a>{" "}
             for more practice and goals.
+          </p>
+          <p>
+            The scheduler uses{" "}
+            <a
+              href="https://open-spaced-repetition.github.io/ts-fsrs/guide/model/fsrs-7"
+              target="_blank"
+              rel="noreferrer"
+            >
+              FSRS-7
+            </a>{" "}
+            with Haru’s limits for first reviews and short retries. The target in Review settings is
+            a planning estimate.
           </p>
           <p>
             <a
@@ -461,6 +526,17 @@ function Guide() {
             .{" "}
             <a href="/credits/lucide.txt" target="_blank">
               Lucide icons
+            </a>
+            .
+          </p>
+          <p>
+            Review scheduling uses{" "}
+            <a href="/credits/ts-fsrs.txt" target="_blank">
+              ts-fsrs
+            </a>{" "}
+            and{" "}
+            <a href="/credits/srs-kit.txt" target="_blank">
+              srs-kit
             </a>
             .
           </p>

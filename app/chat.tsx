@@ -3,6 +3,7 @@ import { HangulKeys } from "./hangul-keys"
 import { useState, useEffect, useMemo, useRef } from "react"
 import {
   Mic,
+  AudioLines,
   Square,
   Send,
   Languages,
@@ -15,10 +16,12 @@ import {
   ChevronUp,
   Globe2,
 } from "lucide-react"
-import { type Line, asName, days, extra, isCheckpoint } from "@/course/model"
+import { type Line, days, extra, isCheckpoint } from "@/course/model"
+import { isGreeting, personalReply } from "@/course/greeting-lines"
 import { respond, expectedTurns, type Phase, loadModel } from "@/course/dialogue"
 import { useHaru } from "./store"
 import { type Move, Action } from "./learn"
+import Live from "./speech/live"
 import { Sheet, Tip, Score, Words, Speaker, Friend, AIStamp } from "./bits"
 
 interface Recognition {
@@ -196,13 +199,14 @@ type ChatState = {
   swapped: boolean
 }
 export default function Chat({ d, next, solo }: Move) {
+  const [live, call] = useState(false)
   const { play, active, stop, log, reading, autoplay, open, activity } = useHaru()
   const [q, a, b] = d.lines
   const [questions, chooseQuestions] = useState(false)
   const savedChats = useRef<Partial<Record<"questions" | "role", ChatState>>>({})
   const [phase, progress] = useState<Phase>("answer")
   const [messages, set] = useState<Message[]>([{ mine: false, line: q }])
-  const [showHints, hints] = useState(!isCheckpoint(d.n))
+  const [showHints, hints] = useState(!isCheckpoint(d.n) && !isGreeting(d.n))
   const [text, type] = useState("")
   const draft = useRef<HTMLInputElement>(null)
   const [model, status] = useState<"ready" | "guided" | "loading">("loading")
@@ -217,8 +221,7 @@ export default function Chat({ d, next, solo }: Move) {
   const timer = useRef<number>(0)
   const alive = useRef(true)
   const feed = useRef<HTMLDivElement>(null)
-  const startName = asName(String(log.name?.value || ""))
-  const nameLine: Line = ["local-identity", startName, "I’m " + log.name?.value + ".", ""]
+  const own = isGreeting(d.n) ? personalReply(d.n, log) : undefined
   const related = useMemo(
     () => [
       d.lines[0],
@@ -233,7 +236,9 @@ export default function Chat({ d, next, solo }: Move) {
   )
   const suggested =
     phase === "answer"
-      ? [...(d.n === 1 && startName ? [nameLine] : []), a, b]
+      ? own
+        ? [own, ...[a, b].filter((line) => line[1] !== own[1])]
+        : [a, b]
       : phase === "free"
         ? related.slice(choice * 3, choice * 3 + 3)
         : expectedTurns(d, phase, alternate)
@@ -258,7 +263,7 @@ export default function Chat({ d, next, solo }: Move) {
     const entry = (line?.[1] ?? draft.current?.value ?? text).trim()
     if (!entry) return
     stop()
-    const match = respond(entry, d, phase, { last: messages.at(-1)?.line, alternate })
+    const match = respond(entry, d, phase, { last: messages.at(-1)?.line, alternate, own })
     const mine = line ?? match.echo ?? (["local-" + messages.length, entry, "", ""] as Line)
     set((items) => [...items.slice(-23), { mine: true, line: mine }])
     explain("")
@@ -278,7 +283,11 @@ export default function Chat({ d, next, solo }: Move) {
         activity()
         if (questions) setChoice((x) => (x + 1) % (related.length / 3))
       }
-      if ((autoplay || match.again) && !document.hidden && !document.querySelector("dialog[open]")) {
+      if (
+        (autoplay || match.again) &&
+        !document.hidden &&
+        !document.querySelector("dialog[open]")
+      ) {
         play(match.reply, slow || match.slow)
       }
     }, 320)
@@ -331,6 +340,7 @@ export default function Chat({ d, next, solo }: Move) {
     setChoice(0)
     hints(false)
   }
+  if (live) return <Live d={d} next={next} guided={() => call(false)} />
   const prompt =
     phase === "answer"
       ? "Answer in Korean"
@@ -368,6 +378,17 @@ export default function Chat({ d, next, solo }: Move) {
           English
         </button>
       </div>
+      <button
+        className="text-link"
+        disabled={pending}
+        onClick={() => {
+          stop()
+          window.dispatchEvent(new Event("haru-pause"))
+          call(true)
+        }}
+      >
+        <AudioLines size={18} /> Live conversation · OpenAI
+      </button>
       {solo && (
         <div className="seg chat-mode" role="group" aria-label="Conversation style">
           <button disabled={pending} aria-pressed={!questions} onClick={() => changeStyle(false)}>

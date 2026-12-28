@@ -1,5 +1,9 @@
 @import "./ui.css";
 @import "./session.css";
+@import "./review.css";
+@import "./speech.css";
+@import "./greetings.css";
+
 @font-face {
   font-family: Nunito;
   src: url("/fonts/nunito.woff2") format("woff2");
@@ -916,9 +920,9 @@ button > svg,
   .nav-link {
     padding: 5px 6px;
     min-height: 55px;
-    min-width: 63px;
+    min-width: 0;
     border-radius: 14px;
-    font-size: 0.8rem;
+    font-size: clamp(0.75rem, 3.36vw, 0.875rem);
     flex-direction: column;
     gap: 3px;
     flex: 1;
@@ -1162,6 +1166,9 @@ button > svg,
     padding: 16px;
     flex-wrap: wrap;
     gap: 10px;
+  }
+  .nudge.ready {
+    order: 0;
   }
   .nudge .btn {
     margin-left: 0;
