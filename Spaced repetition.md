@@ -1,6 +1,6 @@
 # Ôn cách quãng cùng Haru
 
-**Mỗi ngày, thử nhớ lại trước khi xem đáp án.** Mở [Review](https://haru-everyday-korean.vercel.app/#review), làm một lượt thẻ đến hạn rồi quyết định xem mình còn thời gian cho bài mới hay không. Nếu mới bắt đầu, chọn **Learn 3 words → Tiếng Việt**. Bạn có thể đổi lại ngôn ngữ gợi ý trong **Review settings**. Các thẻ câu vẫn có gợi ý bằng tiếng Anh.
+**Mỗi ngày, thử nhớ lại trước khi xem đáp án.** Mở [Review](https://haru-everyday-korean.vercel.app/#review), làm một lượt thẻ đến hạn rồi quyết định xem mình còn thời gian cho bài mới hay không. Nếu mới bắt đầu, chọn **Learn 3 words → Tiếng Việt**. Bạn có thể đổi lại ngôn ngữ gợi ý trong **Review settings**. Thẻ câu của 12 bài đầu dùng ngôn ngữ đã chọn trong bài. Ba câu tự luyện được hẹn ôn ngày hôm sau. Chấm phát âm và chấm mức nhớ là hai việc riêng.
 
 ## Một ví dụ với 이름
 

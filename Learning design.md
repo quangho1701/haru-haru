@@ -4,14 +4,14 @@
 
 Mở [**Chào hỏi · Ngày 1**](https://haru-everyday-korean.vercel.app/#course/lesson/1) rồi chọn **Tiếng Việt**. Hãy tưởng tượng bạn vừa gặp một bạn cùng lớp. Bạn muốn nói “Tôi là Quang”. Chạm vào ô tên nếu bạn dùng cách viết khác.
 
-1. **Ai đang nói?** Nghe 저, cách lịch sự để xưng “tôi”. Thêm 는 để cho biết mình đang nói về bản thân. Đọc liền thành 저는, gần nghĩa “còn tôi thì…”.
-2. **Tên đứng ở đâu?** Tiếng Việt nói “tôi · là · Quang”. Trong câu tiếng Hàn này, thứ tự là “tôi · Quang · là”. Đặt tên sau 저는 rồi viết liền đuôi câu vào tên. Trước cả lớp, bạn có thể dùng 입니다 với mọi tên. Hãy thử ghép trước khi nghe mẫu.
-3. **Nói với bạn mới thì sao?** Dùng cách nói lịch sự hằng ngày. Tên [Quang thường được viết là 꽝](https://www.korean.go.kr/front/page/pageView.do?mn_id=97&page_id=P000141). Chữ ㅇ nằm dưới cùng, đọc là *ng*. Vì có phụ âm cuối, thêm 이에요. Tên 민지 kết thúc bằng nguyên âm ㅣ nên thêm 예요. [Bài nhập môn của Đại học Pennsylvania](https://ysk.upenn.domains/ysk1/chapter/lesson1/) giải thích hai đuôi này.
-4. **Thử đổi tên.** Tự chọn đuôi cho 유나 rồi quay về tên mình. Với Quang, câu nói trước lớp là **저는 꽝입니다**. Khi làm quen với bạn mới, thử **저는 꽝이에요**. Nếu bạn viết tên mình là 광 thì âm cuối vẫn là *ng*, nên dùng **저는 광이에요**.
-5. **Hỏi lại.** 이름 là “tên”. Vì 이름 kết thúc bằng ㅁ, gắn 이 để đánh dấu chủ ngữ. Đọc liền 이름이 thành i-reu-mi. 뭐 là “gì”. Ghép 뭐 với 예요 thành 뭐예요. Khi hỏi khéo hơn, dùng 어떻게, nghĩa là “thế nào”, rồi đến 되세요, dạng kính ngữ của 되다. [Cụm 어떻게 되세요](https://blog.talktomeinkorean.com/stop-saying-mweoyeyo-use-eoddeohge-doeseyo/) dùng để hỏi thông tin một cách lịch sự. Khi ghép thành **이름이 어떻게 되세요?**, nghĩa tự nhiên là “Cho mình hỏi bạn tên gì ạ?”. Ngữ cảnh cho biết đang hỏi tên ai.
-6. **Tự nói.** Nghe bạn học chào và hỏi tên, tự đáp, rồi hỏi lại. Nếu quên, mở gợi ý trước. Sau khi đã thử, chọn **Xem câu của tôi → Nghe và hiểu từng phần**. Muốn kiểm tra cách phát âm, chạm **Record myself → Stop → Chấm phát âm**.
+1. **Chào.** 안녕하세요 là “xin chào” lịch sự. Bấm **Thu âm → Dừng** rồi nghe lại. Chỉ chọn **Chấm phát âm** nếu bạn muốn gửi bản thu cho Lingolix.
+2. **Giới thiệu.** 저는 là “tôi”, 입니다 là “là” trang trọng. Đặt tên vào giữa. Mỗi phần giữ nguyên màu khi đổi từ “tôi · là · Quang” sang “tôi · Quang · là”. Ghép xong, đọc **저는 꽝입니다**.
+3. **Hỏi tên.** 이름 là “tên”, 이 đánh dấu chủ ngữ. 어떻게 là “thế nào”, 되세요 là dạng kính ngữ của 되다. [Cụm 어떻게 되세요](https://blog.talktomeinkorean.com/stop-saying-mweoyeyo-use-eoddeohge-doeseyo/) dùng để hỏi lịch sự. Ghép và đọc **이름이 어떻게 되세요?**
+4. **Nói chuyện.** Bấm **Gọi OpenAI** để tập ba mẫu vừa học với Haru. Chờ đến lượt bạn, tự nói trước rồi mở gợi ý nếu cần. Cuộc gọi tính phí và dừng sau ba lượt của bạn hoặc 90 giây. Bạn có thể hoàn thành bài mà không gọi.
 
-[Phân tích đoạn workshop và chín chương trình](Greetings%20research.md) giải thích cách sáu ngày Chào hỏi nối tiếp nhau. Đọc và viết vẫn có trong **Practice** khi bạn muốn tập thêm.
+Sang [Ngày 7](https://haru-everyday-korean.vercel.app/#course/lesson/7), giữ lại 저는, thay 입니다 bằng 좋아해요 (“thích”). Đặt thứ bạn thích vào giữa. Ví dụ, 저는 커피 좋아해요 là “Tôi thích cà phê”.
+
+[Phân tích đoạn workshop và chín chương trình](Greetings%20research.md) giải thích cách học trong 12 ngày đầu. Đọc và viết vẫn có trong **Practice** khi bạn muốn tập thêm.
 
 Trong phần **Writing**, bạn có thể chạm từng khối, dùng bàn phím của máy hoặc chọn **Hangul keys**. Muốn viết 이름, hãy bấm ㅇ ㅣ để tạo 이 rồi ㄹ ㅡ ㅁ để tạo 름. Khi bạn gõ hội thoại, **Use text** đưa câu vào ô soạn để bạn kiểm tra trước khi gửi.
 
@@ -26,16 +26,15 @@ Haru ước lượng đường cao độ bằng âm thanh thu trên máy. Biểu
 
 ## Chia mười phút thế nào?
 
-Đây là một gợi ý cho sáu ngày Chào hỏi. Có thể dừng bằng nút đồng hồ và trở lại qua **Today → Resume lesson**. Ngày 1 đi thẳng vào phần học từ. Từ ngày 2, nếu có thẻ đến hạn, bạn có thể ôn trước hoặc quay lại trong **Review**.
+Đây là một gợi ý cho 12 bài đầu. Có thể dừng bằng nút đồng hồ và trở lại qua **Today → Resume lesson**. Ngày 1 đi thẳng vào phần học từ. Từ ngày 2, nếu có thẻ đến hạn, bạn có thể ôn trước hoặc quay lại trong **Review**.
 
 | Thời lượng | Việc làm | Dấu hiệu để đi tiếp |
 | --- | --- | --- |
 | 2 phút | Chạm loa, nghe và nói từng phần | Bạn chỉ ra được phần nào có nghĩa gì. |
-| 2 phút | So sánh trật tự và đuôi câu | Bạn giải thích được vì sao tên đứng trước “là”. |
-| 2 phút | Tự ghép câu, đổi một chi tiết | Bạn chọn đúng đuôi cho một tên mới. |
-| 1 phút | Nói và nghe lại | Bạn biết âm nào muốn sửa. Có thể bỏ qua thu âm. |
-| 2 phút | Trò chuyện | Bạn nghe câu hỏi, tự trả lời và hỏi lại. |
-| 1 phút | Tự nhớ lại | Nói trước khi xem đáp án rồi chọn mức nhớ phù hợp. |
+| 2 phút | So sánh hai trật tự bằng màu | Bạn biết nên đặt tên ở đâu. |
+| 2 phút | Tự ghép câu, đổi một chi tiết | Bạn dùng được tên hoặc sở thích của mình. |
+| 2 phút | Nói và nghe lại ngay sau từng câu | Bạn chọn âm muốn sửa. Chấm điểm là tùy chọn. |
+| 2 phút | Trò chuyện hoặc tự nhớ lại | Bạn nói ba câu mà không nhìn mẫu. |
 
 Nếu bạn gặp một câu quá dài, hãy chọn phần mình dùng được hôm nay. Nghe nửa đầu, lặp lại, rồi ghép phần cuối. Mười phút là nhịp gợi ý. Đồng hồ không ép kết thúc và bạn có thể ôn một bài nhiều lần.
 
@@ -52,7 +51,7 @@ Nếu bạn gặp một câu quá dài, hãy chọn phần mình dùng được 
 | 5 | Hỏi lại khi hiểu nhầm, so sánh hai lựa chọn. | Nhắc lại ý kiến của bạn mình rồi đề xuất cách xử lý. |
 | 6 | Nêu ý kiến, giải thích và đặt thêm một câu hỏi. | Thử cùng chủ đề với người khác và lắng nghe câu trả lời ngoài dự đoán. |
 
-Cứ sáu bài, Haru bắt đầu với ít gợi ý hơn. Trong **Notebook → Journal**, ghi một câu bằng lời của bạn và ghi rõ điều gì mình làm được một cách độc lập. Tháng sau thử lại với chi tiết khác. Khi có điều kiện, tập với người nói tiếng Hàn sẵn lòng trò chuyện. Những buổi nói chuyện ngoài ứng dụng sẽ giúp bạn tập ngắt lời lịch sự, xin nhắc lại và thích ứng với giọng nói mới.
+Từ ngày 13, cứ sáu bài có một buổi thử nói với ít gợi ý hơn. Trong **Notebook → Journal**, ghi một câu bằng lời của bạn và ghi rõ điều gì mình làm được một cách độc lập. Tháng sau thử lại với chi tiết khác. Khi có điều kiện, tập với người nói tiếng Hàn sẵn lòng trò chuyện. Những buổi nói chuyện ngoài ứng dụng sẽ giúp bạn tập ngắt lời lịch sự, xin nhắc lại và thích ứng với giọng nói mới.
 
 
 ## Từ năm phần workshop đến bài tập
@@ -62,12 +61,12 @@ Các mốc dưới đây tính riêng từ đầu từng tệp âm thanh, có th
 | Nguồn trong tệp K-Workshop_split.zip | Điều được áp dụng |
 | --- | --- |
 | Phần 1, 03:09–03:53 và 07:20–10:00 | Nói mỗi ngày như đang trò chuyện. Ngày 2 thực hành 네 và 아니요 với hai câu trả lời dẫn tới hai phản ứng khác nhau. |
-| Phần 2, 00:10–05:40 | Dùng mẫu câu có ý nghĩa với mình. Ngày 1 thay tên, ngày 7 thay loại trái cây trong câu bày tỏ sở thích. Để ý động từ ở cuối câu. |
+| Phần 2, 00:10–05:40 | Dùng mẫu câu có ý nghĩa với mình. Ngày 1 thay tên, ngày 7 chọn sở thích của chính bạn. Để ý động từ ở cuối câu. |
 | Phần 3, 00:34–04:09 | Chọn ba câu rồi nghe xem chúng xuất hiện ở đâu trong ngữ cảnh. Haru thêm đoạn hội thoại ngắn có hai giọng và cho xem bản chép lời theo yêu cầu. |
 | Phần 3, 04:43–09:50 và phần 4, 00:00–02:50 | Kết nối âm thanh với cử chỉ và cách viết. Đặt ngón cái hướng phải hoặc trái cho ㅏ và ㅓ, hướng lên hoặc xuống cho ㅗ và ㅜ. Đọc thử 바나나 khi gặp ㅂ và ㄴ. |
 | Cuối phần 4 và phần 5, 00:00–01:10 | Từ chào hỏi, đọc viết và tình huống thường ngày sang kể chuyện, lên kế hoạch, đi lại rồi ôn tổng hợp. Haru tiếp tục bằng các chủ đề cần giải thích và phản hồi quan điểm. |
 
-Một cách tự luyện với bộ phim bạn thích là chọn một câu trong **Notebook**, nghe một đoạn ngắn trước, sau đó xem phụ đề Hàn để kiểm tra. Nếu câu không có trong đoạn phim, hãy chọn một từ nghe được rồi nghe lại trong ngữ cảnh. Không cần bỏ phụ đề hoàn toàn. [Phân tích tổng hợp về video có phụ đề cùng ngôn ngữ](https://www.sciencedirect.com/science/article/pii/S0346251X13001012) cho thấy phụ đề có thể hỗ trợ cả nghe hiểu và từ vựng. Trong Chào hỏi, ba câu được dùng để ôn cuối bài sau khi bạn đã hiểu từng phần. Xem thêm [phương pháp của Everyday Korean](https://everydaykorean.org/method/).
+Một cách tự luyện với bộ phim bạn thích là chọn một câu trong **Notebook**, nghe một đoạn ngắn trước, sau đó xem phụ đề Hàn để kiểm tra. Nếu câu không có trong đoạn phim, hãy chọn một từ nghe được rồi nghe lại trong ngữ cảnh. Không cần bỏ phụ đề hoàn toàn. [Phân tích tổng hợp về video có phụ đề cùng ngôn ngữ](https://www.sciencedirect.com/science/article/pii/S0346251X13001012) cho thấy phụ đề có thể hỗ trợ cả nghe hiểu và từ vựng. Trong 12 bài đầu, ba câu được dùng lại ở phần luyện trực tiếp và hẹn ôn vào ngày hôm sau. Xem thêm [phương pháp của Everyday Korean](https://everydaykorean.org/method/).
 
 ## Căn cứ cho từng lựa chọn
 

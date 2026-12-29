@@ -14,6 +14,14 @@ export const byId = Object.fromEntries(
   days.flatMap((day) => day.lines.map((l) => [l[0], l])),
 ) as Record<string, Line>
 byId["1-8"] = ["1-8", ...extra.hello.slice(1)] as Line
+byId["6-8"] = [
+  "6-8",
+  "안녕하세요! 이름이 어떻게 되세요?",
+  "Hello! May I ask your name?",
+  "annyeonghaseyo! ireumi eotteoke doeseyo?",
+]
+byId["7-8"] = ["7-8", "뭘 좋아해요?", "What do you like?", "mwol joahaeyo?"]
+byId["7-10"] = ["7-10", "또 뭘 좋아해요?", "What else do you like?", "tto mwol joahaeyo?"]
 export const path = [
   [
     "First steps",

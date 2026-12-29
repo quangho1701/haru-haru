@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react"
 import { CircleHelp, MessageCircle, Play, Undo2 } from "lucide-react"
 import { byId, lineDay } from "@/course/model"
 import { cardLine, translation } from "@/course/greeting-lines"
-import { vietnamese } from "@/course/greetings"
-import { Breakdown } from "./greeting-breakdown"
+import { explainGreeting, vietnamese } from "@/course/greetings"
+import { Aligned, Breakdown, Meaning } from "./greeting-breakdown"
 import { interleave, planReview, reviewKey, words } from "@/course/deck"
 import { dueLabel, gradeNames, grades, intervalLabel, isDue, type Grade } from "@/course/review"
 import type { Entry } from "@/course/state"
@@ -110,8 +110,8 @@ export function Recall({
   const id = round.queue[i]
   const line = cardLine(id, log)
   const word = words[id]
-  const greeting = /^[1-6]-(0|5|8|9)$/.test(id)
-  const vi = word ? deck.vietnamese : greeting && vietnamese(log)
+  const phrase = !word && line ? explainGreeting(line, log, id) : undefined
+  const vi = word ? deck.vietnamese : (!!phrase || /^[1-6]-(0|5|8|9)$/.test(id)) && vietnamese(log)
   const previous = deck.cards[id]
   const paused = deck.paused.has(id)
   const repeat = i >= base.length
@@ -297,11 +297,15 @@ export function Recall({
         </div>
         <div className="flash-body">
           <h2 ref={cardTitle} lang={vi ? "vi" : "en"} tabIndex={-1}>
-            {current}
+            {phrase ? <Meaning phrase={phrase} vi={vi} /> : current}
           </h2>
           {open && (
             <div className="review-answer" aria-live="polite">
-              <Words line={line} large showEnglish={false} />
+              {phrase ? (
+                <Aligned phrase={phrase} vi={vi} meaning={false} />
+              ) : (
+                <Words line={line} large showEnglish={false} />
+              )}
               <div className="review-audio">
                 <SoundPair line={line} />
                 <Mark line={line} id={id} />
@@ -316,7 +320,7 @@ export function Recall({
             label={word ? "Reveal word" : "Reveal phrase"}
             check={check}
           />
-          {open && greeting && <Breakdown key={id} line={line} />}
+          {open && phrase && <Breakdown key={id} id={id} line={line} />}
           {open && word && (
             <WordExample
               id={id}

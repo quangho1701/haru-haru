@@ -333,7 +333,8 @@ function introduction(text: string, phase: Phase, own?: Line): Match | undefined
   const warm = phase === "answer"
   const nameOnly =
     !full &&
-    (/^[가-힣]{2,5}$/.test(name) || (!!own && asName(name) === own[1])) &&
+    (/^[가-힣]{2,5}$/.test(name) ||
+      (!!own && (asName(name) === own[1] || "저는 " + name + "입니다." === own[1]))) &&
     !negative(name) &&
     !/(요|다|해|어|까|야|네요|한글|아니|안녕|이름|진짜|몰라|괜찮|좋아|먹어|공부|뭐|어디|누구|잘가)/.test(
       name,

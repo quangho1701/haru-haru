@@ -16,6 +16,8 @@ import {
 import { useHaru } from "./store"
 import { type Line } from "@/course/model"
 import { cardId, words } from "@/course/deck"
+import { explainGreeting, vietnamese } from "@/course/greetings"
+import { Aligned } from "./greeting-breakdown"
 export function Friend({
   kind = "haru",
   size = 50,
@@ -176,13 +178,14 @@ export function LineRow({
   save?: boolean
   id?: string
 }) {
-  const { active } = useHaru()
+  const { active, log } = useHaru()
+  const phrase = id ? explainGreeting(line, log, id) : undefined
   return (
     <div className={"line-row " + (active === line[0] ? "current" : "")}>
       <Speaker line={line} />
       <div className="line-body">
         {tag && <div className="eyebrow">{tag}</div>}
-        <Words line={line} />
+        {phrase ? <Aligned phrase={phrase} vi={vietnamese(log)} /> : <Words line={line} />}
       </div>
       {save && <Mark line={line} id={id} />}
     </div>

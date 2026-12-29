@@ -1,10 +1,11 @@
 export type Entry = { at: number; value: string | number | boolean | null }
 export type Log = Record<string, Entry>
 export type Patch = Record<string, Entry["value"]>
-export type Resume = { day: number; step: string; ids: string[]; time: number }
+export type Takes = Record<number, { line: string; score: number | "self" }>
+export type Resume = { day: number; step: string; ids: string[]; time: number; takes?: Takes }
 
 const keyPattern =
-  /^(?:(?:done|traced|journal|hang|mission|spoken)\.\d{1,3}|(?:saved|card|paused)\.(?:\d{1,3}-[0-8]|[1-6]-9)|greeting\.(?:[1-6]|name|country|city|role|visit|language)|voice\.(?:\d|[1-9]\d|1\d\d)|active\.\d{4}-\d\d-\d\d|name|speed|reading|say|avatar|resume|next|mic|reminder|retention|roundSize|wordLanguage)$/
+  /^(?:(?:done|traced|journal|hang|mission|spoken)\.\d{1,3}|(?:saved|card|paused)\.(?:\d{1,3}-[0-8]|[1-7]-9|[17]-10)|guided\.(?:[1-9]|1[0-2])|greeting\.(?:[1-6]|name|country|city|role|favorite|visit|reply(?:[89]|1[0-2])|language)|voice\.(?:\d|[1-9]\d|1\d\d)|active\.\d{4}-\d\d-\d\d|name|speed|reading|say|avatar|resume|next|mic|reminder|retention|roundSize|wordLanguage)$/
 export function validLog(data: unknown): data is Log {
   if (!data || typeof data !== "object" || Array.isArray(data)) return false
   const entries = Object.entries(data)
@@ -67,8 +68,26 @@ export function getResume(log: Log): Resume | undefined {
       Array.isArray(raw.ids) &&
       raw.ids.length <= 20 &&
       raw.ids.every(
-        (i: unknown) => typeof i === "string" && /^(?:\d{1,3}-[0-8]|[1-6]-9)$/.test(i),
+        (i: unknown) => typeof i === "string" && /^(?:\d{1,3}-[0-8]|[1-7]-9|[17]-10)$/.test(i),
       ) &&
+      (raw.takes === undefined ||
+        (raw.takes &&
+          typeof raw.takes === "object" &&
+          Object.entries(raw.takes).every(
+            ([key, t]) =>
+              /^[0-2]$/.test(key) &&
+              t &&
+              typeof t === "object" &&
+              "line" in t &&
+              typeof t.line === "string" &&
+              t.line.length <= 64 &&
+              "score" in t &&
+              (t.score === "self" ||
+                (typeof t.score === "number" &&
+                  Number.isInteger(t.score) &&
+                  t.score >= 0 &&
+                  t.score <= 100)),
+          ))) &&
       Number.isSafeInteger(raw.time) &&
       raw.time >= 0
     )

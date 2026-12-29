@@ -1,5 +1,5 @@
 import { blockParts } from "./hangul"
-import { byId, extra, mainIds, normalize, type Day, type Line } from "./model"
+import { byId, days, extra, mainIds, normalize, type Day, type Line } from "./model"
 import type { Log } from "./state"
 
 // Every example has its own sound. The text in a tile can differ from the
@@ -63,7 +63,7 @@ const parts = {
 type Part = keyof typeof parts
 export const piece = (id: Part): Line => ["g-" + id, ...parts[id]]
 
-export type Slot = "name" | "country" | "city" | "role"
+export type Slot = "name" | "country" | "city" | "role" | "favorite"
 export type Choice = { ko: string; en: string; hint: string; vi: string }
 const choice = (ko: string, en: string, hint: string, vi = en): Choice => ({ ko, en, hint, vi })
 export const choices: Record<Slot, Choice[]> = {
@@ -75,6 +75,16 @@ export const choices: Record<Slot, Choice[]> = {
     choice("지민", "Jimin", "jimin"),
     choice("하루", "Haru", "haru"),
     choice("유나", "Yuna", "yuna"),
+  ],
+  favorite: [
+    choice("비티에스", "BTS", "bitieseu"),
+    choice("바나나", "bananas", "banana", "chuối"),
+    choice("음악", "music", "eumak", "âm nhạc"),
+    choice("커피", "coffee", "keopi", "cà phê"),
+    choice("영화", "movies", "yeonghwa", "phim"),
+    choice("드라마", "TV dramas", "deurama", "phim truyền hình"),
+    choice("축구", "soccer", "chukgu", "bóng đá"),
+    choice("한국어", "Korean", "hangugeo", "tiếng Hàn"),
   ],
   country: [
     choice("베트남", "Vietnam", "beteunam", "Việt Nam"),
@@ -151,6 +161,13 @@ export const slotFor = (pattern: Pattern): Slot =>
 export function statement(pattern: Pattern, value: Choice): Line {
   const { ko, en, hint } = value
   const id = hint ? "g-" + pattern + "-say-" + hint : "local-" + pattern
+  if (pattern === "favorite")
+    return [
+      id,
+      "저는 " + ko + " 좋아해요.",
+      "I like " + en + ".",
+      hint ? "jeoneun " + hint + " joahaeyo." : "",
+    ]
   if (pattern === "country")
     return [id, ko + "에서 왔어요.", "I’m from " + en + ".", hint ? hint + "eseo wasseoyo." : ""]
   if (pattern === "city")
@@ -161,14 +178,14 @@ export function statement(pattern: Pattern, value: Choice): Line {
   return [
     id,
     (yes ? "네, " : "") + "저는 " + ko + end + ".",
-    (yes ? "Yes, " : "") + "I’m " + en + ".",
+    (yes ? "Yes, " : "") + "I am " + en + ".",
     hint ? (yes ? "ne, " : "") + "jeoneun " + hint + "-" + roman + "." : "",
   ]
 }
 
 export const greetingAudio: Line[] = [
   ...Object.keys(parts).map((key) => piece(key as Part)),
-  ...(["name", "country", "city", "role"] as const).flatMap((slot) =>
+  ...(["name", "country", "city", "role", "favorite"] as const).flatMap((slot) =>
     choices[slot].flatMap((c) => [
       wordLine(slot, c),
       statement(slot, c),
@@ -209,6 +226,29 @@ export function translation(line: Line, log: Log) {
     "6-0": "Xin chào! Lần đầu bạn đến đây à?",
     "6-5": "Bạn đến từ đâu ạ?",
     "6-6": "Tôi đến từ Busan.",
+    "6-8": "Xin chào! Cho tôi hỏi tên bạn được không ạ?",
+    "7-8": "Bạn thích gì?",
+    "7-10": "Bạn còn thích gì nữa?",
+    "8-0": "Bạn có thường nghe nhạc không?",
+    "8-1": "Có, tôi nghe mỗi ngày.",
+    "8-2": "Thỉnh thoảng tôi nghe.",
+    "8-5": "Bạn thích kiểu bài hát nào?",
+    "9-0": "Bạn có thích phim truyền hình không?",
+    "9-1": "Có, tôi rất thích!",
+    "9-2": "Tôi thích phim điện ảnh hơn.",
+    "9-5": "Dạo này bạn xem gì?",
+    "10-0": "Sở thích của bạn là gì?",
+    "10-1": "Sở thích của tôi là chụp ảnh.",
+    "10-2": "Tôi thích đọc sách.",
+    "10-5": "Khi có thời gian, bạn làm gì?",
+    "11-0": "Bạn ăn cay được không?",
+    "11-1": "Có, tôi ăn được.",
+    "11-2": "Không, tôi không ăn được cay lắm.",
+    "11-5": "Bạn có thích đồ ngọt không?",
+    "12-0": "Chào bạn! Bạn có thích thể thao không?",
+    "12-1": "Có, tôi thích bóng đá.",
+    "12-2": "Tôi thích âm nhạc hơn.",
+    "12-5": "Cuối tuần bạn làm gì?",
     "g-titleq": "Cho tôi hỏi tên anh/chị là gì ạ?",
     "g-jobq": "Cho tôi hỏi anh/chị làm nghề gì ạ?",
     "g-title": "tên của người khác · kính ngữ",
@@ -227,11 +267,15 @@ export function translation(line: Line, log: Log) {
     if (choice) return choice.vi
   }
   const pattern = (id.match(/^g-([a-z]+)-say-/) ?? id.match(/^local-([a-z]+)$/))?.[1] as Pattern
-  if (!pattern || !["name", "welcome", "formal", "country", "role", "city"].includes(pattern))
+  if (
+    !pattern ||
+    !["name", "welcome", "formal", "country", "role", "city", "favorite"].includes(pattern)
+  )
     return line[2]
   const slot = slotFor(pattern)
   const value =
     choices[slot].find((option) => statement(pattern, option)[0] === id) ?? selected(slot, log)
+  if (pattern === "favorite") return "Tôi thích " + value.vi + "."
   const start =
     pattern === "country"
       ? "Tôi đến từ "
@@ -248,7 +292,7 @@ export function translation(line: Line, log: Log) {
 export function customStatement(id: string, word: string): Line | undefined {
   const pattern = id.slice(6) as Pattern
   if (
-    !/^local-(name|formal|welcome|country|city|role)$/.test(id) ||
+    !/^local-(name|formal|welcome|country|city|role|favorite)$/.test(id) ||
     !word ||
     word !== koreanWord(word)
   )
@@ -259,11 +303,15 @@ export function customWord(line: Line) {
   if (!line[0].startsWith("local-")) return
   const word = line[1]
     .replace(/^(네, )?저는 /, "")
-    .replace(/(에서 왔어요|에 살아요|입니다|이에요|예요)\.$/, "")
+    .replace(/(에서 왔어요|에 살아요| 좋아해요|입니다|이에요|예요)\.$/, "")
   if (customStatement(line[0], word)?.[1] === line[1]) return word
 }
 
 export function personalReply(day: number, log: Log): Line {
+  if (day === 1) return statement("formal", selected("name", log))
+  if (day === 7) return statement("favorite", selected("favorite", log))
+  if (day > 7)
+    return byId[day + (isGuided(day) && log["greeting.reply" + day]?.value === 2 ? "-2" : "-1")]
   if (day === 2) return byId[log["greeting.visit"]?.value === "second" ? "2-2" : "2-1"]
   const pattern: Pattern =
     day === 6 ? "welcome" : day === 5 ? "role" : day === 4 ? "city" : day === 3 ? "country" : "name"
@@ -271,17 +319,45 @@ export function personalReply(day: number, log: Log): Line {
 }
 
 export const isGreeting = (day: number) => day >= 1 && day <= 6
-export const isPersonal = (id: string) => /^[1-6]-9$/.test(id)
+export const isGuided = (day: number) => Number.isInteger(day) && day >= 1 && day <= 12
+export const isPersonal = (id: string) => /^[1-7]-9$/.test(id) || id === "1-10"
 export const isCard = (id: string) => Object.hasOwn(byId, id) || isPersonal(id)
-export const cardLine = (id: string, log: Log) =>
-  isPersonal(id) ? personalReply(Number(id[0]), log) : byId[id]
+export function cardLine(id: string, log: Log) {
+  // 1-9 is the everyday ending from the first version. Keep its reviews intact.
+  if (id === "1-9") return statement("name", selected("name", log))
+  return isPersonal(id) ? personalReply(Number(id[0]), log) : byId[id]
+}
 
 export function lessonIds(d: Day, log: Log, studying = false) {
   const ids = mainIds(d)
-  // Imported completions keep their original three examples until a learner
-  // finishes the new workshop. Older graded and bookmarked cards always keep
-  // their original text, even after completing it again.
-  if (isGreeting(d.n) && (studying || log["greeting." + d.n]?.value || !log["done." + d.n]?.value))
-    ids[1] = d.n + "-9"
+  if (!isGuided(d.n)) return ids
+  // Importing an old completion must not change its notebook or review targets.
+  if (!studying && log["done." + d.n]?.value && !log["guided." + d.n]?.value) {
+    if (isGreeting(d.n) && log["greeting." + d.n]?.value) ids[1] = d.n + "-9"
+    return ids
+  }
+  if (d.n === 1) return ["1-8", "1-10", "1-5"]
+  if (d.n === 6) return ["6-8", "6-9", "6-5"]
+  if (d.n === 7) return ["7-9", "7-8", "7-10"]
+  ids[1] = isGreeting(d.n) ? d.n + "-9" : personalReply(d.n, log)[0]
   return ids
+}
+
+// One slot before each learner turn and one after the last. A silent slot
+// passes the floor back to the learner, without an extra Korean prompt.
+export type LessonCall = {
+  partner: (Line | null)[]
+  learner: number[]
+}
+export function lessonCall(day: number, log: Log = {}): LessonCall {
+  if (!isGuided(day)) throw Error("Unsupported lesson")
+  const [first, second, third] = lessonIds(days[day - 1], log, true).map((id) => cardLine(id, log))
+  const haru = choices.name.find((c) => c.en === "Haru")!
+  if (day === 1)
+    return { partner: [first, third, null, statement("formal", haru)], learner: [0, 1, 2] }
+  if (day === 7) return { partner: [second, null, first, null], learner: [0, 1, 2] }
+  // In the second exchange the learner takes Haru’s role. The last
+  // question is the learner’s, so there is no untaught fourth answer.
+  const answer = day === 6 ? statement("welcome", haru) : second
+  return { partner: [first, null, answer, null], learner: [1, 0, 2] }
 }

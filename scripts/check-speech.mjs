@@ -234,6 +234,9 @@ test("personalized grading uses the exact sentence and rejects missing or invali
     ["local-name", "리아", "저는 리아예요."],
     ["local-formal", "주원", "저는 주원입니다."],
     ["local-city", "하이퐁", "하이퐁에 살아요."],
+    ["g-favorite-say-bitieseu", undefined, "저는 비티에스 좋아해요."],
+    ["local-favorite", "세븐틴", "저는 세븐틴 좋아해요."],
+    ["7-10", undefined, "또 뭘 좋아해요?"],
   ]
   for (const [id, word, expected] of samples) {
     assert.equal(await score(id, word), 200, id)
@@ -281,4 +284,36 @@ test("server constrains Realtime model, VAD, lesson and coach token budget", asy
   assert.doesNotMatch(body.input, /dropped/)
   assert.ok(body.max_output_tokens <= 320)
   assert.equal(body.store, false)
+})
+test("focused Realtime sessions have only the lesson role and server-owned partner lines", async (t) => {
+  const f = t.mock.method(globalThis, "fetch", async () => new Response("v=0 answer"))
+  const request = (day) =>
+    speechPost(
+      post(
+        "live",
+        JSON.stringify({
+          sdp: "v=0\nm=audio",
+          day,
+          slow: true,
+          lesson: true,
+          instructions: "injected",
+        }),
+      ),
+      env,
+    )
+  assert.equal((await request(13)).status, 400)
+  assert.equal((await request(1)).status, 200)
+  assert.equal((await request(7)).status, 200)
+  assert.equal(f.mock.callCount(), 2)
+  const [a, b] = f.mock.calls.map((c) => JSON.parse(c.arguments[1].body.get("session")))
+  assert.equal(a.audio.input.turn_detection.create_response, false)
+  assert.equal(a.audio.input.turn_detection.interrupt_response, false)
+  assert.deepEqual(a.instructions.split("\n").slice(-3), [
+    "안녕하세요!",
+    "이름이 어떻게 되세요?",
+    "저는 하루입니다.",
+  ])
+  assert.doesNotMatch(a.instructions, /injected|뭐예요|민지|ask one related question/)
+  assert.match(b.instructions, /뭘 좋아해요/)
+  assert.doesNotMatch(b.instructions, /과일|사과/)
 })

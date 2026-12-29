@@ -127,12 +127,18 @@ export function buildDeck(log: Log, now: number) {
   const cards: Record<string, Review> = {}
   const available = new Map<string, string>()
   const learned: string[] = []
+  const spoken = new Map<string, string>()
   for (const [key, entry] of Object.entries(log)) {
     if (!entry.value) continue
     if (key.startsWith("done.")) {
       const day = days[Number(key.slice(5)) - 1]
       if (!day || !isDay(entry.value)) continue
-      learned.push(...lessonIds(day, log))
+      const phrases = lessonIds(day, log)
+      learned.push(...phrases)
+      // A pronunciation score doesn't tell us whether the learner can recall
+      // the line. Schedule a first retrieval without inventing an FSRS grade.
+      const guided = log["guided." + day.n]?.value
+      if (isDay(guided)) for (const key of phrases) spoken.set(key, offset(guided, 1))
       // The writing target was taught, not self-rated. Its first retrieval
       // belongs to a later day. No phantom successful review is recorded.
       const id = cardId(day.lines[7][0])
@@ -171,6 +177,10 @@ export function buildDeck(log: Log, now: number) {
       }
     }
     if (!paused.has(id)) dates[id] = c.due
+  }
+
+  for (const [id, date] of spoken) {
+    if (!cards[id] && !paused.has(id)) dates[id] = date
   }
 
   // Spread a returning learner's ungraded vocabulary over multiple days.

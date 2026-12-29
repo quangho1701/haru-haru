@@ -4,12 +4,12 @@ import { statSync } from "node:fs"
 import { join } from "node:path"
 import { course, root } from "./load-course.mjs"
 
-const { days, byId, normalize, unitOf } = course("./model")
+const { days, byId, normalize } = course("./model")
 const { validLog, getResume } = course("./state")
 const { buildDeck } = course("./deck")
 const { reference } = course("./speech")
 const { respond } = course("./dialogue")
-const { greetingLesson, swapCheck, explainGreeting } = course("./greetings")
+const { greetingLesson, explainGreeting } = course("./greetings")
 const {
   choices,
   finalSound,
@@ -19,6 +19,7 @@ const {
   personalReply,
   fragment,
   greetingAudio,
+  lessonCall,
   lessonIds,
   cardLine,
   findChoice,
@@ -29,54 +30,58 @@ const {
 const at = Date.now()
 const logOf = (data) =>
   Object.fromEntries(Object.entries(data).map(([k, value]) => [k, { value, at }]))
-const key = (id) => id + "-9"
-
-test("teach the words and their jobs, formal order, polite endings and asking before role-play", () => {
-  const steps = greetingLesson(1, {})
-  const find = (k) => steps.find((s) => s.key === k)
-  const order = [
-    "topic",
-    "order",
-    "formal",
-    "endings",
-    "informal",
-    "hello",
-    "name-question",
-    "respect",
-    "ask-back",
-    "say-name",
-    "their-name",
-  ]
+test("the first meeting and favorite follow the workshop word order in both languages", () => {
+  const [hello, intro, ask] = greetingLesson(1, {})
+  assert.equal(hello.parts.length, 1)
+  assert.equal(hello.parts[0].sound[1], "안녕하세요")
+  assert.match(hello.meaning[0][0][1], /polite/)
   assert.deepEqual(
-    steps.map((s) => s.key),
-    order,
+    intro.parts.map((p) => p.sound[1]),
+    ["저는", "꽝", "입니다"],
   )
   assert.deepEqual(
-    find("topic").terms.map(([l]) => l[1]),
-    ["저", "는", "저는"],
+    intro.teach.map((n) => intro.parts[n].sound[1]),
+    ["저는", "입니다", "꽝"],
   )
-  assert.deepEqual(find("order").bridge, { words: ["I", "am", "Quang"], order: [0, 2, 1] })
-  assert.deepEqual(find("formal").tiles, ["저는", "꽝", "입니다"])
-  assert.equal(find("formal").goal[1], "저는 꽝입니다.")
+  assert.deepEqual(intro.meaning[0], [
+    [0, "I"],
+    [2, "am"],
+    [1, "Quang."],
+  ])
+  assert.deepEqual(intro.meaning[1], [
+    [0, "Tôi"],
+    [2, "là"],
+    [1, "Quang."],
+  ])
   assert.deepEqual(
-    find("endings").compare.map((c) => c.ko),
-    ["민지", "꽝"],
+    intro.parts.map((p) => p.ink),
+    [0, 1, 2],
   )
-  assert.deepEqual(find("informal").tiles, ["저는", "꽝", "이에요"])
-  assert.match(find("informal").wrong[1], /ㅇ \(ng\)/)
+  assert.equal(intro.line[1], "저는 꽝입니다.")
   assert.deepEqual(
-    find("name-question").terms.map(([l]) => l[1]),
-    ["이름", "이", "뭐"],
+    ask.parts.map((p) => p.sound[1]),
+    ["이름이", "어떻게", "되세요"],
   )
+  assert.deepEqual(ask.meaning[0], [
+    [2, "May I ask"],
+    [0, "your name?"],
+  ])
+  assert.equal(ask.parts[1].ink, ask.parts[2].ink)
+  const [bts] = greetingLesson(7, {})
+  assert.equal(bts.line[1], "저는 비티에스 좋아해요.")
+  assert.deepEqual(bts.meaning[0], [
+    [0, "I"],
+    [2, "like"],
+    [1, "BTS."],
+  ])
   assert.deepEqual(
-    find("respect").terms.map(([l]) => l[1]),
-    ["이름이", "어떻게", "되다", "되세요"],
+    bts.teach.map((n) => bts.parts[n].sound[1]),
+    ["저는", "좋아해요", "비티에스"],
   )
-  assert.deepEqual(find("ask-back").tiles, ["이름", "이", "어떻게", "되세요"])
-  assert.equal(find("say-name").goal[1], "저는 꽝이에요.")
-  assert.equal(find("their-name").goal[1], "이름이 어떻게 되세요?")
-  assert.equal(greetingLesson(6, {}).filter((s) => s.meaningCheck).length, 3)
-  for (const d of days) assert.equal(!!greetingLesson(d.n, {}).length, unitOf(d.n) === "Greetings")
+  const [coffee] = greetingLesson(7, logOf({ "greeting.favorite": "커피" }))
+  assert.equal(coffee.line[1], "저는 커피 좋아해요.")
+  assert.equal(coffee.meaning[1].map((x) => x[1]).join(" "), "Tôi thích cà phê.")
+  for (const d of days) assert.equal(greetingLesson(d.n, {}).length, d.n <= 12 ? 3 : 0)
 })
 test("Quang, alternate spellings and custom names work in the lesson, conversation and recall", () => {
   assert.equal(findChoice("name", "QUANG").ko, "꽝")
@@ -99,9 +104,10 @@ test("Quang, alternate spellings and custom names work in the lesson, conversati
     assert.equal(ending(name), end)
     assert.equal(selected("name", log).ko, name)
     const line = personalReply(1, log)
-    assert.equal(line[1], "저는 " + name + end + ".")
-    assert.equal(personalReply(6, log)[1], "네, " + line[1])
-    assert.equal(cardLine("1-9", log)[1], line[1])
+    assert.equal(line[1], "저는 " + name + "입니다.")
+    assert.equal(personalReply(6, log)[1], "네, 저는 " + name + end + ".")
+    assert.equal(cardLine("1-9", log)[1], "저는 " + name + end + ".")
+    assert.equal(cardLine("1-10", log)[1], line[1])
     const response = respond(line[1], days[0], "answer", { own: line })
     assert.equal(response.phase, "ask")
     assert.equal(response.tip, undefined)
@@ -128,82 +134,67 @@ test("every guided route assembles the spoken target, explains the model, and ha
     assert.equal(reference(line[0])?.[1], line[1], line[0])
   }
   assert.equal(greetingAudio.length, new Set(greetingAudio.map((l) => l[0])).size)
-  for (const [slot, values] of Object.entries(choices)) {
-    const index = { name: 1, country: 3, city: 4, role: 5 }[slot]
-    for (const [i, c] of values.entries()) {
-      const log = logOf({
-        ["greeting." + slot]: c.ko,
-        "greeting.visit": i % 2 ? "second" : "first",
-      })
-      assert.equal(cardLine(key(index), log)[1], statement(slot, c)[1])
-      file(fragment(c.ko))
-      for (const vi of [true, false]) {
-        const profile = { ...log, ...logOf({ "greeting.language": vi ? "vi" : "en" }) }
-        for (const day of [index, ...(index === 1 ? [2, 6] : [])]) {
-          const steps = greetingLesson(day, profile)
-          assert.equal(steps[0].kind, "learn")
-          assert.equal(steps.at(-1).kind, "speak")
-          assert.equal(new Set(steps.map((s) => s.key)).size, steps.length)
-          for (const s of steps) {
-            assert.ok(s.title && s.lead && !s.lead.includes("undefined"))
-            if (s.kind === "learn") {
-              for (const [term, gloss] of s.terms) {
-                file(term)
-                assert.ok(gloss)
-              }
-              for (const clip of s.sounds ?? []) file(clip)
-              if (s.check) {
-                assert.notEqual(s.check.answer, s.check.other)
-                file(fragment(s.check.answer))
-                file(fragment(s.check.other))
-              }
-              if (s.result) file(s.result)
-            } else {
-              canGrade(s.goal)
-              assert.ok(explainGreeting(s.goal, profile), s.key)
-              if (s.saveAs) assert.equal(cardLine(s.saveAs, profile)[1], s.goal[1])
-              if (s.kind === "build") {
-                assert.equal(normalize(s.tiles.join("")), normalize(s.goal[1]), s.key)
-                assert.equal(s.tiles.length, s.cues.length)
-                for (const word of s.tiles) file(fragment(word))
-                if (s.wrong) file(fragment(s.wrong[0]))
-                if (s.swap) {
-                  file(s.swap.word)
-                  file(s.swap.answer)
-                  const check = swapCheck(s.swap, vi)
-                  file(fragment(check.answer))
-                  file(fragment(check.other))
-                  assert.ok(
-                    s.swap.answer[1].includes(s.swap.word[1] + check.answer),
-                    s.swap.answer[1],
-                  )
-                }
-              }
-              if (s.listen) file(s.listen)
-              if (s.reply) file(s.reply)
-              for (const [term] of s.listenFor ?? []) file(term)
-            }
-          }
-          for (const id of lessonIds(days[day - 1], profile, true)) {
-            const l = cardLine(id, profile)
-            const exp = explainGreeting(l, profile)
-            assert.ok(exp?.terms.length && exp.rule, l[1])
-            const text = exp.terms
-              .map(([term]) => {
-                file(term)
-                return term[1]
-              })
-              .join("")
-            assert.equal(normalize(text), normalize(l[1]), l[1])
-          }
-        }
+  const check = (day, log) => {
+    const phrases = greetingLesson(day, log)
+    assert.deepEqual(
+      phrases.map((p) => p.id),
+      lessonIds(days[day - 1], log, true),
+    )
+    const plan = lessonCall(day, log)
+    assert.deepEqual([...plan.learner].sort(), [0, 1, 2])
+    assert.equal(plan.partner.length, 4)
+    const allowed = phrases.map((p) => p.line[1])
+    if (day === 1) allowed.push("저는 하루입니다.")
+    if (day === 6) allowed.push("네, 저는 하루예요.")
+    for (const partner of plan.partner.filter(Boolean)) {
+      assert.ok(allowed.includes(partner[1]), partner[1])
+      file(partner)
+    }
+    for (const p of phrases) {
+      canGrade(p.line)
+      assert.deepEqual(explainGreeting(p.line, log, p.id), p)
+      assert.deepEqual(cardLine(p.id, log), p.line)
+      assert.deepEqual(
+        [...p.teach].sort(),
+        p.parts.map((_, i) => i),
+      )
+      assert.equal(normalize(p.parts.map((q) => q.sound[1]).join("")), normalize(p.line[1]))
+      for (const q of p.parts) {
+        file(q.sound)
+        assert.ok(q.sound[3] && q.gloss.every(Boolean))
+      }
+      for (const translation of p.meaning) {
+        assert.deepEqual(
+          new Set(p.parts.map((q) => q.ink)),
+          new Set(translation.map(([ink]) => ink)),
+          p.line[1],
+        )
+        assert.ok(translation.every(([, text]) => text && !text.includes("undefined")))
       }
     }
   }
+  for (const [slot, values] of Object.entries(choices)) {
+    const index = { name: 1, country: 3, city: 4, role: 5, favorite: 7 }[slot]
+    for (const c of values) {
+      const log = logOf({ ["greeting." + slot]: c.ko })
+      file(fragment(c.ko))
+      assert.equal(cardLine(index + "-9", log)[1], statement(slot, c)[1])
+      check(index, log)
+      if (index === 1) check(6, log)
+    }
+  }
+  for (let day = 1; day <= 12; day++) {
+    check(day, {})
+    check(
+      day,
+      logOf({ "greeting.visit": "second", ["greeting.reply" + day]: 2, "greeting.language": "vi" }),
+    )
+  }
+  assert.throws(() => lessonCall(13))
   for (const audio of greetingAudio) canGrade(audio)
 })
 test("Hangul-only custom targets round trip without arbitrary sentences, names in IDs or missing particles", () => {
-  for (const pattern of ["formal", "name", "welcome", "city", "country", "role"]) {
+  for (const pattern of ["formal", "name", "welcome", "city", "country", "role", "favorite"]) {
     for (const noun of ["주원", "리나", "하이퐁", "박서이", "가".repeat(16)]) {
       const id = "local-" + pattern
       const line = customStatement(id, noun)
@@ -244,7 +235,7 @@ test("legacy completion, ratings and pins survive a new workshop, resume and a p
     }),
   }
   assert.equal(validLog(log), true)
-  assert.equal(validLog(logOf({ "saved.7-9": true })), false)
+  assert.equal(validLog(logOf({ "saved.8-9": true })), false)
   assert.deepEqual(getResume(log), data)
   const deck = buildDeck(log, at)
   assert.deepEqual(lessonIds(days[0], log), ["1-0", "1-9", "1-5"])
@@ -259,4 +250,46 @@ test("legacy completion, ratings and pins survive a new workshop, resume and a p
     "저는 리아예요.",
   )
   assert.equal(cardLine("1-1", log)[1], "저는 민지예요.")
+})
+test("new practice and older example reviews coexist, without automatic ratings", () => {
+  const now = Date.parse("2026-12-20T13:00:00")
+  const data = {
+    day: 1,
+    step: "c-3",
+    ids: ["7-10", "1-10"],
+    time: 12,
+    takes: { 0: { line: "1-8", score: "self" }, 1: { line: "g-formal-say-kkwang", score: 76 } },
+  }
+  const entries = {
+    "done.1": "2026-10-01",
+    "guided.1": "2026-12-20",
+    "card.1-9": "2026-12-01/1",
+    "saved.1-10": true,
+    "greeting.favorite": "음악",
+    "saved.7-9": true,
+    "greeting.reply12": 2,
+    "saved.7-10": true,
+    resume: JSON.stringify(data),
+  }
+  const log = logOf(entries)
+  assert.equal(validLog(log), true)
+  assert.deepEqual(getResume(log), data)
+  const deck = buildDeck(log, now)
+  assert.deepEqual(lessonIds(days[0], log), ["1-8", "1-10", "1-5"])
+  for (const key of ["1-8", "1-10", "1-5"]) {
+    assert.equal(deck.dates[key], "2026-12-21")
+    assert.equal(deck.cards[key], undefined)
+    assert.ok(!deck.due.includes(key))
+    assert.ok(buildDeck(log, now + 86400000).due.includes(key))
+  }
+  assert.ok(deck.cards["1-9"])
+  assert.ok(
+    !buildDeck(logOf({ ...entries, "paused.1-10": true }), now + 86400000).due.includes("1-10"),
+  )
+  assert.equal(
+    getResume(
+      logOf({ resume: JSON.stringify({ ...data, takes: { 0: { line: "1-8", score: 154 } } }) }),
+    ),
+    undefined,
+  )
 })

@@ -22,8 +22,20 @@ function EditWord({ slot, close }: { slot: Slot; close: () => void }) {
   const [draft, setDraft] = useState("")
   const value = findChoice(slot, draft)
   const labels = vi
-    ? { name: "Tên bạn", country: "Đất nước", city: "Thành phố", role: "Nghề nghiệp" }
-    : { name: "Your name", country: "Country", city: "City", role: "Job or role" }
+    ? {
+        name: "Tên bạn",
+        country: "Đất nước",
+        city: "Thành phố",
+        role: "Nghề nghiệp",
+        favorite: "Bạn thích gì?",
+      }
+    : {
+        name: "Your name",
+        country: "Country",
+        city: "City",
+        role: "Job or role",
+        favorite: "What do you like?",
+      }
   function save(ko: string) {
     stop()
     update({ [slotKey(slot)]: ko })
@@ -31,15 +43,13 @@ function EditWord({ slot, close }: { slot: Slot; close: () => void }) {
   }
   return (
     <Sheet title={labels[slot]} close={close}>
-      <p>
-        {slot === "name"
-          ? vi
-            ? "꽝 là cách phiên âm tên Quang theo quy tắc tiếng Hàn. Nếu bạn thường viết 광, có thể chọn cách đó. Cả hai đều có âm cuối ng."
-            : "꽝 is the standard spelling for Vietnamese Quang. You can choose 광 if you use that spelling. Both end in ng."
-          : vi
-            ? "Chọn một ví dụ hoặc nhập từ của bạn. Dùng thông tin giả để luyện tập cũng được."
-            : "Use a sample or add your own word. You can practice with a fictional detail."}
-      </p>
+      {slot === "name" && (
+        <p>
+          {vi
+            ? "Quang thường viết là 꽝. Bạn cũng có thể chọn 광."
+            : "Quang is usually written 꽝. You can also pick 광."}
+        </p>
+      )}
       <div className="g-preset-list">
         {choices[slot].map((option) => (
           <div key={option.ko}>
@@ -89,8 +99,8 @@ function EditWord({ slot, close }: { slot: Slot; close: () => void }) {
               ? "Dùng 1–16 âm tiết Hangul hoặc chọn một từ ở trên."
               : "Use 1–16 Hangul syllables or one of the examples above."
             : vi
-              ? "Từ tự nhập dùng giọng tiếng Hàn của thiết bị nếu có. Haru lưu lựa chọn này trong tiến trình học."
-              : "Custom words use your device’s Korean voice when available. Haru saves this choice with your progress."}
+              ? "Haru lưu từ bạn chọn. Từ tự nhập dùng giọng Hàn của máy nếu có."
+              : "Your choice is saved. Custom words use your device’s Korean voice if available."}
         </small>
       </form>
     </Sheet>
@@ -102,8 +112,8 @@ export function GreetingPicker({ slot, quiet = false }: { slot: Slot | "visit"; 
   const [open, show] = useState(false)
   const vi = vietnamese(log)
   const labels = vi
-    ? { name: "Tên", country: "Đất nước", city: "Thành phố", role: "Nghề" }
-    : { name: "Name", country: "Country", city: "City", role: "Role" }
+    ? { name: "Tên", country: "Đất nước", city: "Thành phố", role: "Nghề", favorite: "Tôi thích" }
+    : { name: "Name", country: "Country", city: "City", role: "Role", favorite: "I like" }
   if (slot === "visit") {
     const second = log["greeting.visit"]?.value === "second"
     return (

@@ -5,10 +5,11 @@ import { useHaru } from "./store"
 import { Words, SoundPair, Mark, Tip } from "./bits"
 import { Action, Intro, type Move } from "./learn"
 import { learnedLines, type Line } from "@/course/model"
-import { isGreeting, personalReply } from "@/course/greeting-lines"
+import { isGuided, personalReply, lessonIds, cardLine } from "@/course/greeting-lines"
 import { reference } from "@/course/speech"
-import { Breakdown } from "./greeting-breakdown"
-import { Clip } from "./speech/report"
+import { explainGreeting, vietnamese } from "@/course/greetings"
+import { Aligned, Breakdown, Meaning } from "./greeting-breakdown"
+import { Clip, type LessonScore } from "./speech/report"
 import { Progress } from "./speech/progress"
 import { newRecorder } from "./speech/client"
 
@@ -16,13 +17,22 @@ export function Recorder({
   line,
   isolate,
   language = "vi",
+  lesson,
+  onCapture,
 }: {
   line?: Line
   isolate?: (l: Line) => void
   language?: "en" | "vi"
+  lesson?: LessonScore
+  onCapture?: (recording: boolean) => void
 }) {
+  const en = lesson && !lesson.vi
+  const [noMic, unavailable] = useState(false)
   const { stop, active } = useHaru()
   const [state, phase] = useState<"ready" | "request" | "record">("ready")
+  useEffect(() => {
+    onCapture?.(state !== "ready")
+  }, [state, onCapture])
   const [time, setTime] = useState(0)
   const [message, error] = useState("")
   const [take, show] = useState<{ clip: Blob; id: number }>()
@@ -72,9 +82,15 @@ export function Recorder({
     }
   }, [active, cancel, halt, state])
   async function start() {
+    unavailable(false)
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      unavailable(true)
       error(
-        "Recording is unavailable here. Say the line out loud and use the audio to check yourself.",
+        lesson
+          ? en
+            ? "No recorder on this device."
+            : "Thiết bị chưa hỗ trợ thu âm."
+          : "Recording is unavailable here. Say the line out loud and use the audio to check yourself.",
       )
       return
     }
@@ -102,7 +118,14 @@ export function Recorder({
       }
       rec.onerror = () => {
         if (alive.current && attempt.current === id) {
-          error("The microphone stopped. You can continue aloud.")
+          unavailable(true)
+          error(
+            lesson
+              ? en
+                ? "Mic disconnected."
+                : "Mic đã ngắt kết nối."
+              : "The microphone stopped. You can continue aloud.",
+          )
           cancel()
         }
       }
@@ -110,10 +133,17 @@ export function Recorder({
         if (!alive.current || attempt.current !== id) return
         const clip = new Blob(parts, { type: rec.mimeType || parts[0]?.type || "audio/webm" })
         if (clip.size < 200) {
-          error("That recording was very short. Try a full sentence.")
+          error(
+            lesson && !en
+              ? "Bản thu quá ngắn. Hãy đọc trọn câu."
+              : "That recording was very short. Try a full sentence.",
+          )
           return
         }
         show({ clip, id })
+        // A take is enough to continue. Only the separate scoring button in
+        // Clip may upload a recording, and only its result counts as a grade.
+        if (lesson && lesson.saved === undefined) lesson.onResult("self")
       }
       rec.start()
       phase("record")
@@ -128,8 +158,13 @@ export function Recorder({
       if (!alive.current || attempt.current !== id) return
       release()
       phase("ready")
+      unavailable(true)
       error(
-        "No microphone access. You can still repeat the line aloud, then play the example to compare.",
+        lesson
+          ? en
+            ? "Allow microphone access and try again."
+            : "Hãy cho phép dùng mic rồi thử lại."
+          : "No microphone access. You can still repeat the line aloud, then play the example to compare.",
       )
     }
   }
@@ -139,22 +174,44 @@ export function Recorder({
         <div className="button-row">
           {state === "record" ? (
             <button className="btn recording" onClick={halt}>
-              <Square fill="currentColor" /> Stop · {time}s
+              <Square fill="currentColor" /> {lesson && !en ? "Dừng" : "Stop"} · {time}s
             </button>
           ) : state === "request" ? (
             <button className="btn ghost" onClick={cancel}>
-              Cancel mic request
+              {lesson && !en ? "Hủy yêu cầu mic" : "Cancel mic request"}
             </button>
           ) : (
             <button className="btn mic-button" onClick={start}>
               <Mic />
-              {take ? "Record again" : "Record myself"}
+              {lesson
+                ? lesson.saved !== undefined
+                  ? en
+                    ? "Record again"
+                    : "Thu lại"
+                  : en
+                    ? "Record myself"
+                    : "Thu âm"
+                : take
+                  ? "Record again"
+                  : "Record myself"}
             </button>
           )}
         </div>
         <div aria-live="polite">
           {message ? (
             <p className="try-again">{message}</p>
+          ) : lesson ? (
+            !take && (
+              <p className="micro-hint">
+                {state === "record"
+                  ? en
+                    ? "Stops after 25 seconds."
+                    : "Tự dừng sau 25 giây."
+                  : en
+                    ? "Listen back and choose whether to get a score."
+                    : "Nghe lại rồi chọn có chấm điểm hay không."}
+              </p>
+            )
           ) : (
             !take && (
               <p className="micro-hint" lang={language}>
@@ -169,8 +226,22 @@ export function Recorder({
             )
           )}
         </div>
+        {lesson && noMic && lesson.saved === undefined && (
+          <button className="text-link" onClick={() => lesson.onResult("self")}>
+            {en ? "I practiced aloud without a score" : "Tôi đã đọc thành tiếng, chưa có điểm"}
+          </button>
+        )}
       </section>
-      {take && <Clip clip={take.clip} key={take.id} line={line} isolate={isolate} retry={start} />}
+      {take && (
+        <Clip
+          clip={take.clip}
+          key={take.id}
+          line={line}
+          isolate={isolate}
+          retry={start}
+          lesson={lesson}
+        />
+      )}
     </>
   )
 }
@@ -183,11 +254,15 @@ export default function Shadow({ d, next, solo }: Move) {
   const [part, focus] = useState<Line>()
   const [blind, hide] = useState(false)
   const [initial] = useState(() => run?.ids?.map(reference).filter((l): l is Line => !!l))
-  const primary = isGreeting(d.n) ? personalReply(d.n, log) : d.lines[1]
-  const practice = isGreeting(d.n) ? [d.lines[0], primary, d.lines[5]] : learnedLines(d)
+  const primary = isGuided(d.n) ? personalReply(d.n, log) : d.lines[1]
+  const practice = isGuided(d.n)
+    ? lessonIds(d, log, true).map((id) => cardLine(id, log))
+    : learnedLines(d)
   const lines = custom ?? (solo ? (initial?.length ? initial : practice) : [primary, d.lines[5]])
   const line = part ?? lines[round]
   const end = round + 1 === lines.length
+  const phrase = !part && line && isGuided(d.n) ? explainGreeting(line, log) : undefined
+  const vi = vietnamese(log)
   function change(to: Tab, list?: Line[]) {
     stop()
     hide(false)
@@ -275,14 +350,26 @@ export default function Shadow({ d, next, solo }: Move) {
                   <span className="eyebrow">
                     {part ? "Luyện âm riêng" : "Phrase " + (round + 1) + " / " + lines.length}
                   </span>
-                  {line === primary && isGreeting(d.n) ? (
-                    <Mark line={line} id={d.n + "-9"} />
+                  {phrase ? (
+                    <Mark line={line} id={phrase.id} />
                   ) : (
                     /^\d+-\d+$/.test(line[0]) && <Mark line={line} />
                   )}
                 </div>
                 <div className="shadow-line">
-                  {blind ? <h2>{line[2]}</h2> : <Words large line={line} />}
+                  {phrase ? (
+                    blind ? (
+                      <h2>
+                        <Meaning phrase={phrase} vi={vi} />
+                      </h2>
+                    ) : (
+                      <Aligned phrase={phrase} vi={vi} />
+                    )
+                  ) : blind ? (
+                    <h2>{line[2]}</h2>
+                  ) : (
+                    <Words large line={line} />
+                  )}
                   <SoundPair line={line} />
                   <button className="text-link" onClick={() => hide(!blind)}>
                     {blind ? <Eye size={18} /> : <EyeOff size={18} />}
@@ -291,7 +378,7 @@ export default function Shadow({ d, next, solo }: Move) {
                 </div>
               </>
             )}
-            {!free && !part && !blind && isGreeting(d.n) && <Breakdown key={line[0]} line={line} />}
+            {!free && !part && !blind && isGuided(d.n) && <Breakdown key={line[0]} line={line} />}
             <Recorder line={free ? undefined : line} isolate={part ? undefined : isolate} />
           </div>
           {!free && !line[0].startsWith("h") && (

@@ -287,7 +287,18 @@ function Report({
 
 // Mount a fresh instance per take. Replaying or re-selecting an IPA chip never
 // resubmits the recording. The microphone is already closed at this point.
-export function Clip({ clip, line, isolate, retry }: { clip: Blob; line?: Line } & Actions) {
+export type LessonScore = {
+  vi: boolean
+  onResult: (score: number | "self") => void
+  saved?: number | "self"
+}
+export function Clip({
+  clip,
+  line,
+  isolate,
+  retry,
+  lesson,
+}: { clip: Blob; line?: Line; lesson?: LessonScore } & Actions) {
   const { stop, active, activity, log } = useHaru()
   const player = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -367,6 +378,7 @@ export function Clip({ clip, line, isolate, retry }: { clip: Blob; line?: Line }
             ?.score,
         )
       setResult(a)
+      lesson?.onResult(percent(a.overall))
       activity(saveAttempt(log, a, noun ? "" : line?.[0]))
     } catch (e) {
       if (!controller.signal.aborted) warn((e as Error).message)
@@ -408,11 +420,13 @@ export function Clip({ clip, line, isolate, retry }: { clip: Blob; line?: Line }
               </button>
             )}
             <small>
-              {busy
-                ? "Đã gửi bản thu. Hủy có thể vẫn tính phí."
-                : "Chỉ khi bạn chọn chấm, Haru mới gửi bản thu" +
-                  (line ? " và câu mẫu" : "") +
-                  " tới Lingolix và tính vào số phút của bạn."}
+              {lesson && !busy
+                ? "Tùy chọn · Gửi bản thu và câu mẫu tới Lingolix, có tính phút."
+                : busy
+                  ? "Đã gửi bản thu. Hủy có thể vẫn tính phí."
+                  : "Chỉ khi bạn chọn chấm, Haru mới gửi bản thu" +
+                    (line ? " và câu mẫu" : "") +
+                    " tới Lingolix và tính vào số phút của bạn."}
             </small>
             {error && <p role="alert">{error}</p>}
           </div>
@@ -428,7 +442,14 @@ export function Clip({ clip, line, isolate, retry }: { clip: Blob; line?: Line }
           pitch={trace?.own ? pitchMessage(trace.own, trace.sample) : undefined}
         />
       )}
-      <Intonation trace={trace} />
+      {lesson && !result ? (
+        <details className="g-pitch">
+          <summary>Ngữ điệu · đo trên máy</summary>
+          <Intonation trace={trace} />
+        </details>
+      ) : (
+        <Intonation trace={trace} />
+      )}
       {result && retry && (
         <button className="btn mic-button" onClick={retry}>
           <Mic />

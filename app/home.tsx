@@ -24,7 +24,7 @@ import { useState } from "react"
 import { useHaru } from "./store"
 import { Logo, Flame, Friend, Time, Words, Speaker, Mark, LineRow, AIStamp } from "./bits"
 import { days, studios, path, monthOf, unitOf, isCheckpoint, type Day } from "@/course/model"
-import { lessonIds, cardLine, isCard, isGreeting, personalReply } from "@/course/greeting-lines"
+import { lessonIds, cardLine, isCard, isGuided, personalReply } from "@/course/greeting-lines"
 import { goals } from "@/course/greetings"
 import { streak, offset, getResume } from "@/course/state"
 import { cardId, uniqueCards, words } from "@/course/deck"
@@ -177,7 +177,7 @@ function Hero({ d }: { d: Day }) {
         <h1 id="hero-title">{d.n === 1 ? "Introduce yourself" : d.title}</h1>
         <p>
           {d.n === 1
-            ? "Learn what each word does, build your introduction and ask someone’s name."
+            ? "Say hello, introduce yourself and ask a name."
             : (goals[d.n - 1] ?? d.scene)}
         </p>
         <div className="meta">
@@ -185,7 +185,7 @@ function Hero({ d }: { d: Day }) {
           <span className="dot" />
           <span>
             <MessagesSquare size={18} />
-            {isGreeting(d.n) ? "Build & speak" : "3 phrases"}
+            {isGuided(d.n) ? "Build & speak" : "3 phrases"}
           </span>
         </div>
         <button className="btn primary start-btn" onClick={() => go("lesson", d.n)}>
@@ -235,7 +235,7 @@ function Quick() {
 }
 function Phrase({ d }: { d: Day }) {
   const { active, go, log } = useHaru()
-  const guided = isGreeting(d.n)
+  const guided = isGuided(d.n)
   const id = guided ? d.lines[7][0] : d.lines[1][0]
   const line = cardLine(id, log)
   const focus = weakSounds(attempts(log))[0]?.focus
@@ -347,7 +347,7 @@ export function Course() {
           d.title,
           d.scene,
           goals[d.n - 1] ?? "",
-          ...(isGreeting(d.n) ? personalReply(d.n, log) : []),
+          ...(isGuided(d.n) ? personalReply(d.n, log) : []),
           unitOf(d.n),
           ...d.lines.map((l) => l[1] + " " + l[2]),
         ]
@@ -753,7 +753,7 @@ export function Notebook() {
                 (tab === "saved" ? (
                   <div className="sample">
                     <LineRow
-                      line={isGreeting(day) ? days[day - 1].lines[7] : days[day - 1].lines[1]}
+                      line={isGuided(day) ? days[day - 1].lines[7] : days[day - 1].lines[1]}
                     />
                   </div>
                 ) : (

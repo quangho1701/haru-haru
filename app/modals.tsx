@@ -305,10 +305,9 @@ function Guide() {
       <div className="about-copy">
         <h3>Ten minutes a day</h3>
         <p>
-          In Greetings, choose your name and tap a speaker to hear each word. Notice where “am”
-          goes, build the sentence, then try it aloud. Change one detail and try again. In the
-          conversation, listen first and answer before showing your line. Tap Tiếng Việt for
-          Vietnamese explanations. Hangul and writing are available separately in Practice.
+          In Days 1–12, tap each word to hear it. Match the colors, build your sentence and say it.
+          Use Record myself, then Stop. Listen back or choose Chấm phát âm for a score. The optional
+          OpenAI call uses just the three patterns you learned. Tap Tiếng Việt for Vietnamese.
         </p>
         <p>
           Ten minutes across 180 days is 30 hours. Use that time to build confidence in specific
@@ -319,9 +318,9 @@ function Guide() {
       <Reveal label="Hướng dẫn bằng tiếng Việt">
         <div className="about-copy" lang="vi">
           <p>
-            <b>Ngày đầu.</b> Chọn Start lesson rồi chạm Tiếng Việt. Nhấn vào tên để chọn cách viết.
-            Nghe từng phần, xem vì sao “là” đứng cuối, rồi tự ghép câu. Thử thay tên để xem đuôi câu
-            có đổi không. Khi trò chuyện, nghe câu hỏi và tự đáp trước khi xem gợi ý.
+            <b>Ngày đầu.</b> Chạm Tiếng Việt. Chào, giới thiệu mình rồi hỏi tên người kia. Tìm các
+            phần cùng màu, ghép và đọc ngay từng câu. Chỉ bấm Chấm phát âm khi muốn gửi bản thu.
+            Cuối bài, bạn có thể gọi OpenAI để luyện ba mẫu vừa học.
           </p>
           <p>
             <b>Đọc và viết.</b> Trong Hangul studio, chạm chữ để nghe, sau đó dùng ngón tay tô theo.
